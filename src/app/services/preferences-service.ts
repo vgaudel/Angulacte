@@ -14,7 +14,7 @@ export class PreferencesService {
       }
     );
     let couleurFromMemory = localStorage.getItem("preferences.couleurChoisie");
-    //this.couleurPreferee.set(couleurFromMemory?couleurFromMemory:'#000000');
+    this.couleurPreferee.set(couleurFromMemory?couleurFromMemory:'#000000');
     this.couleurPreferee.set(couleurFromMemory??'#000000');
   }
 

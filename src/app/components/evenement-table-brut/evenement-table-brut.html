@@ -1,0 +1,9 @@
+<div>
+
+    @for(evtItem of mesEventTable(); track evtItem){
+        {{evtItem | json}}
+    } @empty {
+        <p>Mon tableau est vide</p>
+    }
+
+</div>

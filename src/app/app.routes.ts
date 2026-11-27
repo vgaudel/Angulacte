@@ -8,6 +8,7 @@ import { ExosSignals } from './components/exos-signals/exos-signals';
 import { ProduitList } from './components/produit-list/produit-list';
 import { ControlFlow } from './components/control-flow/control-flow';
 import { Pipes } from './components/pipes/pipes';
+import { EvenementTableBrut } from './components/evenement-table-brut/evenement-table-brut';
 
 export const routes: Routes = [
     { path: '', redirectTo: 'textinterpolation', pathMatch: 'full' },
@@ -20,5 +21,6 @@ export const routes: Routes = [
     { path: 'produit-list', component: ProduitList},
     { path: 'bureau-vote-list', component: BureauVoteList},
     { path: 'pipes', component: Pipes},
+    { path: 'evenements', component: EvenementTableBrut},
     { path: '**', component: Signals},
 ];
