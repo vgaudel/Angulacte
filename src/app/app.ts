@@ -1,12 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { Header } from './components/header/header';
+import { HeaderV2 } from './components/header-v2/header-v2';
 import { Footer } from './components/footer/footer';
 
 @Component({
   imports: [
     RouterOutlet,
-    Header,
+    HeaderV2, // remplace Header (toujours présent dans components/header, pour comparaison)
     Footer
 ],
   selector: 'cam-root',

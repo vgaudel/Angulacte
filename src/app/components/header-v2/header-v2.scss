@@ -1,0 +1,27 @@
+header {
+    // ─── L'ombre colorée : la même règle que dans header.scss ───
+    // --couleur-ombre est définie dans le template ([style.--couleur-ombre]),
+    // à partir de la couleur préférée du PreferencesService.
+    box-shadow: 0 4px 12px 0 var(--couleur-ombre);
+
+    // ─── Personnaliser PrimeNG avec ses « design tokens » ───
+    // Le thème Aura déclare ses réglages sous forme de variables CSS globales
+    // (sur :root), nommées --p-<composant>-<réglage>. La barre de menu les utilise :
+    //   border: 1px solid var(--p-menubar-border-color);
+    //   border-radius: var(--p-menubar-border-radius);
+    // Une variable CSS s'HÉRITE comme une couleur de texte : en la redéfinissant ici,
+    // sur notre <header>, on la change pour la barre qu'il contient, et pour elle seule.
+    // Avantage : on reste dans les styles ENCAPSULÉS du composant, sans ::ng-deep.
+    //
+    // Ici, on retire le cadre et les coins arrondis de la barre : comme dans
+    // l'en-tête d'origine, c'est l'ombre seule qui délimite le header.
+    --p-menubar-border-color: transparent;
+    --p-menubar-border-radius: 0;
+}
+
+img {
+    // Une image est « en ligne » par défaut (comme du texte) : elle laisse un petit
+    // espace sous elle. En display: block, elle est parfaitement centrée dans la barre.
+    display: block;
+    margin-right: 0.3rem;
+}

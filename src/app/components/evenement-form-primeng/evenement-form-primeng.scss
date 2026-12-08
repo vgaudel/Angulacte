@@ -1,0 +1,14 @@
+.evenement-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 400px;
+  margin: 2rem auto;
+}
+
+// Un bloc par champ : libellé / input / message d'erreur empilés.
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}

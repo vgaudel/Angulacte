@@ -1,0 +1,70 @@
+<!-- Zones d'affichage des services PrimeNG (placées une seule fois) :
+     - <p-toast>         affiche les messages de messageService.add(...)
+     - <p-confirmdialog> affiche les dialogues de confirmationService.confirm(...) -->
+<p-toast position="top-right"/>
+<p-confirmdialog/>
+
+<!-- Composant ENFANT : quand il émet (evenementAdded), on recharge la liste -->
+<app-evenement-form-primeng (evenementAdded)="loadEvenements()"/>
+
+<h2>Liste des évènements (PrimeNG)</h2>
+
+@if (error()) {
+    <!-- p-message en version encadrée (variant par défaut) -->
+    <p-message severity="error" icon="pi pi-times-circle">{{ error() }}</p-message>
+}
+
+<!-- <p-table> :
+     - [value]            les données (un simple tableau) ;
+     - [paginator]        active la pagination, [rows] = lignes par page ;
+     - [rowsPerPageOptions] choix proposés à l'utilisateur ;
+     - sortField / [sortOrder] tri initial (1 = croissant, -1 = décroissant) ;
+     - [loading]          affiche un spinner pendant le chargement ;
+     - stripedRows        une ligne sur deux grisée. -->
+<p-table [value]="evenements()"
+         [paginator]="true" [rows]="5" [rowsPerPageOptions]="[5, 10, 20]"
+         [showCurrentPageReport]="true"
+         currentPageReportTemplate="{first} à {last} sur {totalRecords} évènements"
+         sortField="date" [sortOrder]="1"
+         [loading]="chargement()"
+         stripedRows
+         [tableStyle]="{ 'min-width': '50rem' }">
+
+    <!-- #header : la ligne d'en-tête, écrite en HTML classique (<tr>/<th>).
+         PrimeNG décrit le tableau LIGNE par ligne, comme un <table> HTML ordinaire. -->
+    <ng-template #header>
+        <tr>
+            <!-- pSortableColumn="titre" : clic sur l'en-tête = tri sur la propriété "titre".
+                 <p-sorticon> affiche la flèche ; son "field" doit être le même. -->
+            <th pSortableColumn="titre">Titre <p-sorticon field="titre"/></th>
+            <!-- Dates ISO ("2026-12-08T18:30") : le tri alphabétique = tri chronologique. -->
+            <th pSortableColumn="date">Date <p-sorticon field="date"/></th>
+            <th pSortableColumn="email_organisateur">Organisateur <p-sorticon field="email_organisateur"/></th>
+            <th>Action</th>
+        </tr>
+    </ng-template>
+
+    <!-- #body : le modèle d'UNE ligne, répété pour chaque élément de [value].
+         let-evenement = l'objet IEvenement de la ligne courante. -->
+    <ng-template #body let-evenement>
+        <tr>
+            <td>{{ evenement.titre }}</td>
+            <td>{{ evenement.date | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td><a [href]="'mailto:' + evenement.email_organisateur">{{ evenement.email_organisateur }}</a></td>
+            <td>
+                <!-- Bouton « icône seule » : text + rounded, severity="danger" = rouge.
+                     ⚠️ L'évènement PrimeNG s'appelle (onClick), pas (click). -->
+                <p-button icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true"
+                          ariaLabel="Supprimer"
+                          (onClick)="deleteEvenement(evenement)"/>
+            </td>
+        </tr>
+    </ng-template>
+
+    <!-- #emptymessage : affiché quand le tableau est vide -->
+    <ng-template #emptymessage>
+        <tr>
+            <td colspan="4">Pas de données à afficher</td>
+        </tr>
+    </ng-template>
+</p-table>

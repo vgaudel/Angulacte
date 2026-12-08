@@ -1,0 +1,30 @@
+<div>
+    <!-- Même principe que dans Header : la couleur préférée est placée dans la
+         variable CSS --couleur-ombre, utilisée par la règle box-shadow de header-v2.scss.
+         [style.--nom-de-variable] permet de lier une variable CSS à une valeur TypeScript :
+         quand le signal change, l'ombre change de couleur instantanément. -->
+    <header [style.--couleur-ombre]="preferenceService.couleurPreferee()">
+
+        <!-- <p-menubar> construit toute la barre à partir de [model] :
+             - [model]       le tableau de MenuItem (un signal computed, d'où les parenthèses) ;
+             - breakpoint    largeur d'écran SOUS laquelle la barre passe en mode mobile
+                             (bouton ☰ qui déplie les liens en colonne). "960px" est la
+                             valeur par défaut : on l'écrit pour la rendre visible.
+                             Testez : rétrécissez la fenêtre, ou ouvrez les outils de
+                             développement (F12) en mode « appareil mobile ».
+             - ariaLabel     nom de la navigation, lu par les lecteurs d'écran. -->
+        <p-menubar [model]="menu()" breakpoint="960px" ariaLabel="Navigation principale">
+
+            <!-- #start : contenu libre affiché AVANT les liens (ici le logo).
+                 Il existe aussi #end, pour du contenu APRÈS les liens (recherche,
+                 bouton de connexion...). PrimeNG reconnaît ces <ng-template> à leur nom. -->
+            <ng-template #start>
+                <!-- width / height : nombres sans unité (en pixels), c'est la syntaxe HTML. -->
+                <img src="/beard.svg" alt="logo" width="30" height="30">
+            </ng-template>
+
+        </p-menubar>
+    </header>
+
+    <p>Voici la valeur de préférence récupérée depuis le service {{ preferenceService.couleurPreferee() }}</p>
+</div>

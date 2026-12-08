@@ -1,0 +1,90 @@
+<!-- Zone d'affichage des notifications envoyées par messageService.add(...).
+     Elle peut être placée n'importe où : le toast s'affiche par-dessus la page. -->
+<p-toast position="top-right"/>
+
+<div>
+
+    <h2>Ajouter un évènement (PrimeNG)</h2>
+
+    <!-- [formGroup] + (ngSubmit) + formControlName : Reactive Forms classiques.
+         Ils sont fournis par Angular, PAS par la librairie graphique. -->
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="evenement-form">
+
+        @let titreFC = form.controls.titre;
+        @let emailFC = form.controls.email_organisateur;
+
+        <!-- ───────── Titre ─────────
+             <p-floatlabel> + <input pInputText> + <label>
+             ⚠️ Dans p-floatlabel, le <label> se place APRÈS l'input, et son "for"
+             doit correspondre à l'"id" de l'input. -->
+        <div class="champ">
+            <p-floatlabel variant="on">
+                <!-- [invalid] : bordure rouge. Avec PrimeNG, c'est nous qui
+                     décidons QUAND l'afficher (cf. estInvalide()). -->
+                <input pInputText id="titre" formControlName="titre" fluid
+                       [invalid]="estInvalide('titre')"/>
+                <label for="titre">Titre</label>
+            </p-floatlabel>
+
+            <!-- <p-message> : message d'erreur sous le champ.
+                 variant="simple" : texte coloré sans encadré ; size="small" : petite police. -->
+            @if (estInvalide('titre')) {
+                @if (titreFC.hasError('required')) {
+                    <p-message severity="error" variant="simple" size="small">Le titre est obligatoire</p-message>
+                } @else if (titreFC.hasError('minlength')) {
+                    <p-message severity="error" variant="simple" size="small">
+                        Titre de {{ titreFC.getError('minlength').requiredLength }} caractères minimum
+                        (actuellement {{ titreFC.getError('minlength').actualLength }}).
+                    </p-message>
+                } @else if (titreFC.hasError('titreDejaPris')) {
+                    <p-message severity="error" variant="simple" size="small">Ce titre est déjà utilisé par un autre évènement</p-message>
+                }
+            } @else if (titreFC.pending) {
+                <!-- pending = le validateur asynchrone attend la réponse du serveur -->
+                <p-message severity="secondary" variant="simple" size="small">Vérification de la disponibilité du titre...</p-message>
+            }
+        </div>
+
+        <!-- ───────── Date ─────────
+             Pas de p-floatlabel ici : le navigateur affiche toujours "jj/mm/aaaa --:--"
+             dans un champ datetime-local, ce qui chevaucherait le libellé flottant.
+             On utilise donc un simple <label> au-dessus du champ. -->
+        <div class="champ">
+            <label for="date">Date et heure</label>
+            <input pInputText id="date" type="datetime-local" formControlName="date" fluid
+                   [invalid]="estInvalide('date')"/>
+            @if (estInvalide('date')) {
+                <p-message severity="error" variant="simple" size="small">La date est obligatoire</p-message>
+            }
+        </div>
+
+        <!-- ───────── E-mail de l'organisateur ─────────
+             <p-iconfield> + <p-inputicon> : icône affichée dans le champ.
+             Les icônes viennent de PrimeIcons : classe "pi pi-<nom>" (ici pi-envelope). -->
+        <div class="champ">
+            <p-floatlabel variant="on">
+                <p-iconfield>
+                    <p-inputicon class="pi pi-envelope"/>
+                    <input pInputText id="email" type="email" formControlName="email_organisateur" fluid
+                           [invalid]="estInvalide('email_organisateur')"/>
+                </p-iconfield>
+                <label for="email">E-mail de l'organisateur</label>
+            </p-floatlabel>
+            @if (estInvalide('email_organisateur')) {
+                @if (emailFC.hasError('required')) {
+                    <p-message severity="error" variant="simple" size="small">L'e-mail est obligatoire</p-message>
+                } @else if (emailFC.hasError('email')) {
+                    <p-message severity="error" variant="simple" size="small">Format d'e-mail invalide</p-message>
+                }
+            }
+        </div>
+
+        <!-- <p-button> :
+             - type="submit" est INDISPENSABLE pour déclencher (ngSubmit) ;
+             - [loading] affiche un spinner pendant la vérification asynchrone du titre. -->
+        <p-button type="submit" label="Enregistrer" icon="pi pi-save" variant="outlined"
+                  [disabled]="form.invalid || form.pending"
+                  [loading]="form.pending"/>
+    </form>
+
+</div>

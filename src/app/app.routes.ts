@@ -22,5 +22,13 @@ export const routes: Routes = [
     { path: 'bureau-vote-list', component: BureauVoteList},
     { path: 'pipes', component: Pipes},
     { path: 'evenements', component: EvenementTableBrut},
+    // Routes PrimeNG en chargement différé (lazy loading) : les composants PrimeNG
+    // sont volumineux, on ne les télécharge qu'à la première visite de la page.
+    { path: 'evenementsprimeng',
+      loadComponent: () => import('./components/evenement-table-primeng/evenement-table-primeng')
+                             .then(m => m.EvenementTablePrimeng) },
+    { path: 'evenementformprimeng',
+      loadComponent: () => import('./components/evenement-form-primeng/evenement-form-primeng')
+                             .then(m => m.EvenementFormPrimeng) },
     { path: '**', component: Signals},
 ];
