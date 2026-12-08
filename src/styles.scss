@@ -1,1 +1,13 @@
 /* You can add global styles to this file, and also import other style files */
+
+// Styles GLOBAUX : ce fichier est déclaré dans angular.json ("styles") et ses règles
+// s'appliquent à toute la page, sans l'encapsulation des styles de composants.
+// C'est donc ici qu'on règle html, body, les polices, la couleur de fond...
+
+body {
+    // Le navigateur donne par défaut une marge de 8px à <body> (« user agent stylesheet »
+    // dans F12). On la retire pour que le header et le footer touchent les bords de la fenêtre.
+    // Cette règle ne fonctionnerait PAS dans app.scss : <body> est dans index.html,
+    // en dehors du template de App, et l'encapsulation l'ignorerait.
+    margin: 0;
+}
