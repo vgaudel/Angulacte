@@ -1,7 +1,8 @@
 # Exercices — Input properties et Output events en Angular
 
-> **Prerequis** : Angular 17+, composants de base, signals.
+> **Prerequis** : Angular 22, composants de base, signals.
 > **Objectif** : Maitriser la communication entre composants parent et enfant via `input()` et `output()`.
+> **Dans angulacte** : demonstrations sur `/produit-list` (input) et `/bureau-vote-list` (output), menu **Composants**. Elles sont detaillees juste apres le rappel.
 
 ---
 
@@ -24,8 +25,8 @@ prix = input<number>(0);
 ```
 
 ```html
-<!-- Dans le template du parent -->
-<app-enfant [titre]="monTitre" [nom]="monNom" />
+<!-- Dans le template du parent (prefixe "cam" du projet) -->
+<cam-enfant [titre]="monTitre" [nom]="monNom" />
 ```
 
 ### output() — Envoyer des evenements de l'enfant vers le parent
@@ -43,11 +44,103 @@ onClick() {
 
 ```html
 <!-- Dans le template du parent -->
-<app-enfant (clicEffectue)="maMethode($event)" />
+<cam-enfant (clicEffectue)="maMethode($event)" />
 ```
 
-> **Syntaxe** : `input()` et `output()` sont les API modernes Angular 17+.
-> Les lire dans le template : `{{ titre() }}` (ce sont des signal-functions).
+> **Syntaxe** : `input()` et `output()` sont les API modernes (Angular 17+), qui remplacent les decorateurs `@Input()` et `@Output()`.
+> Les lire dans le template : `{{ titre() }}` (un `input()` est un signal en lecture seule).
+
+---
+
+## Les exemples du projet angulacte
+
+### input() : `ProduitList` (parent) -> `ProduitCard` (enfant)
+
+L'enfant declare ce qu'il attend : un produit, **obligatoire**.
+
+```typescript
+// components/produit-card/produit-card.ts
+export class ProduitCard {
+  produit = input.required<IProduitLocal>();
+}
+```
+
+```html
+<!-- produit-card.html : on LIT l'input en l'appelant -->
+<h3>{{ produit().label }}</h3>
+<p>Prix: {{ produit().prix }}</p>
+```
+
+Le parent possede les donnees (un tableau de `IProduitLocal`, voir `model/IProduitLocal.ts`) et en passe une a chaque carte :
+
+```html
+<!-- produit-list.html -->
+@for (produitItem of produits; track produitItem.ref) {
+    <cam-produit-card [produit]="produitItem"/>
+}
+```
+
+Sans oublier `imports: [ProduitCard]` dans `produit-list.ts`.
+
+### output() : `BureauVote` (enfant) -> `BureauVoteList` (parent)
+
+L'enfant ne connait pas son parent : il se contente d'**emettre** le choix de l'utilisateur.
+
+```typescript
+// components/bureau-vote/bureau-vote.ts
+export class BureauVote {
+  aVote = output<string>();
+
+  voter(choix: string) {
+    this.aVote.emit(choix);
+  }
+}
+```
+
+Le parent **ecoute** l'evenement ; `$event` contient la valeur emise.
+
+```html
+<!-- bureau-vote-list.html -->
+<cam-bureau-vote (aVote)="onVoteRecu($event)"/>
+<cam-bureau-vote (aVote)="onVoteRecu($event)"/>
+<cam-bureau-vote/>   <!-- personne n'ecoute : les votes de ce bureau sont perdus -->
+```
+
+```typescript
+// bureau-vote-list.ts
+onVoteRecu(choix: string): void {
+  if (choix === 'pour') { this.pour++; }
+  else if (choix === 'contre') { this.contre++; }
+  else { this.abstention++; }
+}
+```
+
+> **Le troisieme bureau** illustre un point important : emettre un evenement que personne n'ecoute n'est pas une erreur. C'est le parent qui decide s'il s'y abonne.
+
+### Tester un composant qui a un `input.required()`
+
+Le test genere par le CLI cree le composant **sans** lui donner son input : l'erreur `NG0950: Input "produit" is required but no value is available yet` apparait. Dans un test, on fournit l'input avec `setInput()` avant le premier affichage :
+
+```typescript
+// produit-card.spec.ts
+fixture = TestBed.createComponent(ProduitCard);
+fixture.componentRef.setInput('produit', {
+  ref: 'A001', label: 'Clavier mecanique', prix: 69.99, categorie: 'Peripherique',
+});
+await fixture.whenStable();
+```
+
+### Ou creer les exercices ?
+
+Sur le modele de `exos-bindings`, creez un dossier parent, puis un sous-dossier par exercice :
+
+```powershell
+ng g c components/exos-input-output
+ng g c components/exos-input-output/ei01-enfant
+ng g c components/exos-input-output/ei01-carte
+```
+
+Ajoutez ensuite une route `exos-input-output` dans `app.routes.ts` et un lien dans la rubrique **Exercices** du menu (tableau `rubriques` de `components/header-v2/header-v2.ts`).
 
 ---
 

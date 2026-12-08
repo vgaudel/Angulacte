@@ -68,23 +68,32 @@ Il existe principalement **trois** manières d'organiser l'arborescence d'un pro
 On regroupe les fichiers selon **ce qu'ils sont**.
 
 ```
-src/app/
+src/app/                          (angulacte)
 ├── components/
-│   ├── produit-list/
-│   ├── produit-add-form/
-│   └── header/
+│   ├── bindings/
+│   ├── evenement-form-primeng/
+│   ├── evenement-table-primeng/
+│   ├── header-v2/
+│   ├── login/
+│   ├── register/
+│   └── ... (une vingtaine d'autres)
 ├── services/
-│   ├── product-service.ts
-│   └── preference-service.ts
-├── models/
-│   ├── IProduct.ts
-│   └── IUtilisateur.ts
-├── pipes/
-├── validators/
-└── guards/
+│   ├── auth-service.ts
+│   ├── evenement-service.ts
+│   └── preferences-service.ts
+├── model/
+│   ├── IAuth.ts
+│   └── IEvenement.ts
+├── guards/
+│   └── auth-guard.ts
+├── interceptors/
+│   └── auth-interceptor.ts
+└── validators/
+    ├── champs-differents-validator.ts
+    └── titre-evenement-unique-asyncvalidator.ts
 ```
 
-> C'est l'organisation de **ce projet de formation** — parfaite pour apprendre, car chaque concept a son tiroir.
+> C'est l'organisation de **ce projet de formation**, angulacte : parfaite pour apprendre, car chaque concept a son tiroir. On voit déjà sa limite : la fonctionnalité « évènements » est répartie dans **quatre** dossiers (`components/`, `services/`, `model/`, `validators/`).
 
 **Avantages**
 - Très simple à comprendre, idéal en apprentissage et sur les petits projets.
@@ -103,27 +112,33 @@ src/app/
 
 On regroupe les fichiers selon **ce à quoi ils servent** métier. C'est aujourd'hui l'approche **recommandée par défaut**.
 
+Voici à quoi ressemblerait angulacte réorganisé de cette façon :
+
 ```
 src/app/
 ├── core/                  # Singletons, chargés une seule fois
-│   ├── services/
-│   ├── interceptors/
-│   └── guards/
+│   ├── auth/
+│   │   ├── auth-service.ts
+│   │   ├── auth-interceptor.ts
+│   │   └── auth-guard.ts
+│   ├── api-url.ts         # l'adresse du backend, partagée par tous les services
+│   └── layout/            # header-v2, footer
 ├── shared/                # Réutilisable, sans état, sans dépendance métier
-│   ├── components/
 │   ├── pipes/
-│   └── directives/
+│   └── validators/        # champs-differents-validator.ts
 └── features/              # Une fonctionnalité = un dossier autonome
-    ├── produits/
-    │   ├── produit-list/
-    │   ├── produit-add-form/
-    │   ├── services/
-    │   ├── models/
-    │   └── produits.routes.ts
-    └── utilisateurs/
-        ├── utilisateur-add-form/
-        ├── services/
-        └── utilisateurs.routes.ts
+    ├── evenements/
+    │   ├── evenement-table-primeng/
+    │   ├── evenement-form-primeng/
+    │   ├── evenement-service.ts
+    │   ├── IEvenement.ts
+    │   ├── titre-evenement-unique-asyncvalidator.ts
+    │   └── evenements.routes.ts
+    ├── compte/
+    │   ├── login/
+    │   ├── register/
+    │   └── compte.routes.ts
+    └── cours/             # bindings, signals, pipes, exos-*...
 ```
 
 Trois zones apparaissent, c'est le cœur du modèle :
@@ -135,7 +150,7 @@ Trois zones apparaissent, c'est le cœur du modèle :
 | **`features/`** | Le métier, découpé par domaine | Une feature ignore les autres features |
 
 **Avantages**
-- **Forte cohésion** : tout ce qui concerne « produits » est au même endroit.
+- **Forte cohésion** : tout ce qui concerne « évènements » est au même endroit.
 - **Lazy loading naturel** : chaque feature possède ses propres routes et se charge à la demande.
 - Facilite le travail en équipe : une équipe = une feature.
 - Supprimer une fonctionnalité = supprimer un dossier.
@@ -153,14 +168,14 @@ Trois zones apparaissent, c'est le cœur du modèle :
 On pousse la séparation plus loin : à l'intérieur de chaque feature, on isole explicitement les **couches**. Popularisée par des approches comme *Nx*, *DDD* (Domain-Driven Design) et la *Clean Architecture*.
 
 ```
-features/produits/
+features/evenements/
 ├── feature/          # Composants « smart », routes, orchestration UI
 ├── ui/               # Composants « dumb » de présentation
 ├── domain/           # Modèles, logique métier, état (stores)
 │   ├── models/
 │   ├── store/
 │   └── services/     # Cas d'usage (use-cases)
-└── data-access/      # Appels HTTP, mappers, DTO
+└── data-access/      # Appels HTTP (EvenementService), mappers, DTO
 ```
 
 Chaque couche a un rôle strict et un **sens de dépendance imposé** :
@@ -200,42 +215,57 @@ feature ──► ui ──► domain ◄── data-access
 
 L'architecture ne tient pas qu'aux dossiers : Angular fournit des mécanismes concrets pour matérialiser les frontières.
 
-### a) Composants standalone (le standard depuis Angular 15+)
+### a) Composants standalone (disponibles depuis Angular 15, par défaut depuis Angular 19)
 
 Les `NgModule` ne sont plus nécessaires. Chaque composant déclare ses propres dépendances via `imports`. L'architecture repose désormais sur les **dossiers et les routes**, plus sur les modules.
 
 ```typescript
 @Component({
-  selector: 'app-produit-list',
-  imports: [ProduitCard, MatButtonModule],
-  templateUrl: './produit-list.html',
+  selector: 'cam-evenement-table-primeng',
+  imports: [TableModule, ButtonModule, EvenementFormPrimeng],
+  templateUrl: './evenement-table-primeng.html',
 })
-export class ProduitList {}
+export class EvenementTablePrimeng {}
 ```
 
 ### b) Le lazy loading par les routes
 
 C'est le levier de performance majeur : ne charger le code d'une feature que lorsqu'on y navigue.
 
+angulacte le fait déjà page par page (`loadComponent`) pour les écrans PrimeNG et les pages de connexion. Dans une organisation par fonctionnalité, on charge **toute une feature** d'un coup :
+
 ```typescript
 // app.routes.ts
 export const routes: Routes = [
   {
-    path: 'produits',
+    path: 'evenements',
     loadChildren: () =>
-      import('./features/produits/produits.routes').then((m) => m.PRODUITS_ROUTES),
+      import('./features/evenements/evenements.routes').then((m) => m.EVENEMENTS_ROUTES),
   },
 ];
 ```
 
 ### c) L'injection de dépendances comme frontière
 
-`inject()` et les tokens permettent de dépendre d'une **abstraction** plutôt que d'une implémentation. C'est ainsi qu'on remplace un vrai service HTTP par un `MockProductService` en test.
+`inject()` et les tokens permettent de dépendre d'une **abstraction** plutôt que d'une implémentation. Le composant demande « un `EvenementService` », sans savoir qui le fabrique :
 
 ```typescript
-export class ProduitList {
-  private _service = inject(ProductService); // abstraction injectée
+export class EvenementTablePrimeng {
+  private evenementService = inject(EvenementService); // dépendance injectée
 }
+```
+
+C'est ce qui permet, en test, de remplacer une pièce sans toucher au composant :
+
+```typescript
+TestBed.configureTestingModule({
+  providers: [
+    provideHttpClient(),
+    provideHttpClientTesting(),   // le « vrai » backend est remplacé par un faux, piloté par le test
+    // ou bien : remplacer le service entier
+    // { provide: EvenementService, useValue: { getAllEvenements$: () => of([]) } },
+  ],
+});
 ```
 
 ### d) La gestion d'état
@@ -243,7 +273,7 @@ export class ProduitList {
 Selon la complexité :
 
 - **Local** : `signal()` / `computed()` dans le composant.
-- **Partagé simple** : un service `@Injectable` exposant des signals.
+- **Partagé simple** : un service `@Service()` exposant des signals. Exemples du projet : `PreferencesService` (la couleur préférée, lue par le header et le footer) et `AuthService` (l'utilisateur connecté, lu par le menu, les guards et l'intercepteur).
 - **Complexe** : un store dédié (NgRx SignalStore, etc.) dans la couche `domain`.
 
 ---
@@ -287,8 +317,8 @@ flowchart TD
 
 ## 9. Pour aller plus loin (pistes d'atelier)
 
-1. **Refactoring guidé** : partez de l'organisation « par type » de ce projet et regroupez tout le domaine « produits » dans une feature autonome avec ses propres routes en lazy loading.
-2. **Frontières explicites** : identifiez, dans le code existant, un import qui viole le sens des dépendances et proposez une correction.
-3. **Smart vs Dumb** : prenez un composant existant qui mélange appel de service et affichage, et scindez-le en un container et un composant de présentation.
-4. **Mesure d'impact** : activez le lazy loading sur une route et observez la différence de taille du bundle initial (`ng build` + analyse).
+1. **Refactoring guidé** : regroupez tout le domaine « évènements » d'angulacte (`evenement-table-brut`, `evenement-table-primeng`, `evenement-form-primeng`, `evenement-service.ts`, `IEvenement.ts`, `titre-evenement-unique-asyncvalidator.ts`) dans `features/evenements/`, avec un fichier `evenements.routes.ts` chargé par `loadChildren`. Les tests (`ng test`) doivent toujours passer.
+2. **Frontières explicites** : `evenement-service.ts` importe la constante `API_URL` depuis `auth-service.ts`. Un service « évènements » dépend donc du service d'authentification, uniquement pour connaître l'adresse du serveur. Déplacez `API_URL` dans un fichier neutre (`core/api-url.ts`, ou un fichier d'environnement, voir [10_mise_en_production.md](10_mise_en_production.md)), dont dépendent les deux services.
+3. **Smart vs Dumb** : `EvenementTablePrimeng` charge les données **et** les affiche. Scindez-le : un composant *container* qui appelle `EvenementService`, et un composant de présentation qui reçoit la liste par `input()` et émet les demandes de suppression par `output()`.
+4. **Mesure d'impact** : passez une route en lazy loading et observez la différence de taille du bundle initial (`ng build`, ligne *Initial total*). Point de départ : les mesures de [16_PrimeNG.md](16_PrimeNG.md), partie 3.
 

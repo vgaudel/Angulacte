@@ -1,24 +1,26 @@
-# Publier l’application monProjet sur GitHub Pages
+# Publier l'application angulacte sur GitHub Pages
 
 ## Objectif
 
-Ce document explique, pas à pas, comment mettre en ligne l’application Angular monProjet sur **GitHub Pages**.
+Ce document explique, pas à pas, comment mettre en ligne l'application Angular **angulacte** sur **GitHub Pages**.
 
-Le but est d’obtenir une URL publique du type :
+Le but est d'obtenir une URL publique du type :
 
 ```text
-https://votre-compte.github.io/nom-du-repo/
+https://votre-compte.github.io/angulacte/
 ```
+
+> Lisez d'abord [10_mise_en_production.md](10_mise_en_production.md) : il explique le build de production et le problème de l'adresse du backend.
 
 ---
 
-## 1. Comprendre l’idée générale
+## 1. Comprendre l'idée générale
 
-GitHub Pages permet d’héberger un site statique gratuitement.
+GitHub Pages permet d'héberger gratuitement un site **statique** (des fichiers HTML, CSS, JavaScript, sans code exécuté sur le serveur).
 
-Une application Angular compilée peut être publiée sur ce type d’hébergement, à condition de :
+Une application Angular compilée est exactement cela. Pour la publier, il faut :
 
-1. construire l’application,
+1. construire l'application,
 2. envoyer les fichiers générés dans un dépôt GitHub,
 3. activer GitHub Pages.
 
@@ -29,71 +31,61 @@ Une application Angular compilée peut être publiée sur ce type d’hébergeme
 Avant de commencer, il faut avoir :
 
 - un compte GitHub,
-- un dépôt GitHub pour le projet,
-- Git installé sur le poste,
-- l’application Angular qui compile correctement.
-
-Dans ce projet, la compilation fonctionne avec :
-
-```bash
-npm run build
-```
+- Git installé sur le poste (`git --version`),
+- l'application qui compile (`npm run build`) et dont les tests passent (`ng test --watch=false`).
 
 ---
 
-## 3. Créer ou utiliser un dépôt GitHub
+## 3. Le dépôt Git du projet
 
-Si le dépôt n’existe pas encore :
+`ng new` a déjà fait un `git init` et un premier commit : angulacte est un dépôt Git **local** (dossier caché `.git`). Vérifiez s'il est déjà relié à GitHub :
 
-1. aller sur GitHub,
-2. cliquer sur **New repository**, 
-3. donner un nom au dépôt,
-4. créer le dépôt.
-
-Exemple :
-
-```text
-mon-projet
+```bash
+git remote -v
 ```
+
+- **Une ligne `origin https://github.com/...` s'affiche** : le dépôt GitHub existe déjà, passez à l'étape 4.
+- **Rien ne s'affiche** : créez le dépôt sur GitHub (**New repository**, nommé par exemple `angulacte`, sans README), puis reliez-le :
+
+```bash
+git remote add origin https://github.com/VOTRE_COMPTE/angulacte.git
+```
+
+> Le **nom du dépôt** fera partie de l'adresse du site : `https://votre-compte.github.io/angulacte/`. Retenez-le **avec ses majuscules éventuelles**, il servira à l'étape 5.
 
 ---
 
 ## 4. Envoyer le projet sur GitHub
 
-Depuis le terminal, dans le dossier du projet :
+Depuis le terminal, dans le dossier `angularProject/angulacte` :
 
 ```bash
-git init
 git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin https://github.com/VOTRE_COMPTE/mon-projet.git
+git commit -m "Version à publier"
 git push -u origin main
 ```
 
-Si le dépôt existe déjà, il suffit de faire les commandes classiques de commit et push.
+Le fichier `.gitignore` généré par le CLI exclut déjà `node_modules/` et `dist/` : seul le code source est envoyé.
 
 ---
 
-## 5. Faire un build adapté à GitHub Pages
+## 5. Faire un build adapté à GitHub Pages : `--base-href`
 
-Avec GitHub Pages, l’application est souvent servie dans un sous-dossier correspondant au nom du dépôt.
+Sur GitHub Pages, l'application n'est pas à la racine du domaine, mais dans un **sous-dossier** portant le nom du dépôt : `/angulacte/`.
 
-Il faut donc préciser le base href lors du build.
-
-Exemple si le dépôt s’appelle mon-projet :
+Or le fichier `index.html` contient `<base href="/">` : le navigateur chercherait `main-….js` à la racine (`https://votre-compte.github.io/main-….js`) au lieu de `/angulacte/main-….js`, et le routeur construirait de mauvaises URL. On précise donc le *base href* lors du build :
 
 ```bash
-ng build --base-href "/mon-projet/"
+ng build --base-href "/angulacte/"
 ```
 
-ou selon votre configuration :
+ou, via le script npm :
 
 ```bash
-npm run build -- --base-href "/mon-projet/"
+npm run build -- --base-href "/angulacte/"
 ```
 
-> Le nom utilisé dans le base href doit correspondre exactement au nom du dépôt GitHub.
+> Le nom utilisé dans le base href doit correspondre **exactement** au nom du dépôt GitHub, majuscules comprises (dépôt `Angulacte` → `--base-href "/Angulacte/"`), avec un `/` au début **et** à la fin.
 
 ---
 
@@ -102,10 +94,10 @@ npm run build -- --base-href "/mon-projet/"
 Après le build, Angular génère les fichiers dans :
 
 ```text
-dist/monProjet/browser
+dist/angulacte/browser
 ```
 
-C’est ce contenu qu’il faudra publier.
+C'est ce contenu qu'il faudra publier.
 
 ---
 
@@ -119,14 +111,14 @@ gh-pages
 
 ### Principe
 
-- la branche main contient le code source,
-- la branche gh-pages contient les fichiers compilés.
+- la branche `main` contient le **code source**,
+- la branche `gh-pages` contient les **fichiers compilés**.
 
 ---
 
 ## 8. Publication avec le package angular-cli-ghpages
 
-Une méthode pratique consiste à utiliser l’outil dédié.
+L'outil `angular-cli-ghpages` automatise l'envoi vers la branche `gh-pages`.
 
 ### Installation
 
@@ -138,13 +130,17 @@ npm install -D angular-cli-ghpages
 
 ### Publication
 
-Après le build, lancer :
+Après le build de l'étape 5, lancer :
 
 ```bash
-npx angular-cli-ghpages --dir=dist/monProjet/browser
+npx angular-cli-ghpages --dir=dist/angulacte/browser
 ```
 
-Cette commande envoie les fichiers compilés vers la branche gh-pages.
+Cette commande :
+
+- envoie les fichiers compilés vers la branche `gh-pages` (en la créant si besoin) ;
+- crée une copie de `index.html` nommée **`404.html`**. GitHub Pages ne permet aucune configuration serveur ; mais pour toute URL inconnue (`/angulacte/evenements` après un F5), il sert `404.html`… qui contient l'application Angular, laquelle affiche la bonne page. C'est le *fallback* décrit dans le document 10 ;
+- ajoute un fichier `.nojekyll`, qui empêche GitHub de traiter le site avec son moteur Jekyll.
 
 ---
 
@@ -153,49 +149,47 @@ Cette commande envoie les fichiers compilés vers la branche gh-pages.
 Sur GitHub :
 
 1. ouvrir le dépôt,
-2. aller dans **Settings**, 
-3. ouvrir la section **Pages**, 
-4. choisir la source : **Deploy from a branch**, 
-5. sélectionner la branche **gh-pages**, 
+2. aller dans **Settings**,
+3. ouvrir la section **Pages**,
+4. choisir la source : **Deploy from a branch**,
+5. sélectionner la branche **gh-pages** et le dossier **/ (root)**,
 6. enregistrer.
 
-GitHub fournit ensuite une URL publique.
+GitHub fournit ensuite l'URL publique.
 
 ---
 
 ## 10. Adresse finale du site
 
-L’adresse ressemblera à ceci :
+L'adresse ressemblera à ceci :
 
 ```text
-https://VOTRE_COMPTE.github.io/mon-projet/
+https://VOTRE_COMPTE.github.io/angulacte/
 ```
 
 Il faut parfois attendre une ou deux minutes avant que le site soit disponible.
 
 ---
 
-## 11. Point d’attention très important : le backend
+## 11. Point d'attention très important : le backend
 
 GitHub Pages héberge uniquement le frontend statique.
 
 Cela signifie que :
-- Angular peut être publié sur GitHub Pages,
-- mais votre API Node/Express ne sera pas hébergée automatiquement dessus.
+- angulacte peut être publié sur GitHub Pages,
+- mais le backend Node/Express `Express-API-REST-Evenements` ne sera pas hébergé avec lui.
 
-Si votre application appelle une API avec une URL comme :
+Or `API_URL` vaut `http://localhost:3001` (dans `src/app/services/auth-service.ts`). Une fois en ligne :
 
-```text
-http://localhost:3000
-```
-
-cela ne fonctionnera pas pour les utilisateurs en ligne.
+- la page d'accueil, les cours et les exercices fonctionnent (ils n'appellent pas l'API) ;
+- la liste des évènements, la connexion et l'inscription **échouent** : le navigateur de chaque visiteur cherche l'API… sur sa propre machine.
 
 Il faudra donc :
 
 - héberger le backend ailleurs,
-- remplacer l’URL locale par une vraie URL publique,
-- vérifier que le serveur autorise bien les requêtes CORS.
+- remplacer `API_URL` par sa vraie adresse publique (idéalement avec les fichiers d'environnement, voir le document 10, § 9),
+- servir ce backend en **HTTPS** : une page en HTTPS (comme GitHub Pages) n'a pas le droit d'appeler une API en HTTP (blocage *mixed content*),
+- vérifier que le serveur autorise les requêtes CORS venant de `https://votre-compte.github.io`.
 
 ---
 
@@ -203,11 +197,13 @@ Il faudra donc :
 
 Une fois le site publié, il faut vérifier :
 
-- que l’URL s’ouvre bien,
-- que la page d’accueil s’affiche,
-- que le routage Angular fonctionne,
+- que l'URL s'ouvre bien,
+- que la page d'accueil s'affiche, avec le logo et les icônes du menu,
+- que le routage fonctionne, **y compris après un F5** sur une autre page que l'accueil,
 - que les styles sont chargés,
-- que les appels HTTP répondent correctement.
+- que les appels HTTP répondent correctement (si le backend a été déployé).
+
+Si la page reste **blanche**, ouvrez la console (F12) : des erreurs 404 sur `main-….js` signalent presque toujours un `--base-href` oublié ou mal orthographié.
 
 ---
 
@@ -216,21 +212,22 @@ Une fois le site publié, il faut vérifier :
 Pour publier sur GitHub Pages :
 
 1. je pousse mon projet sur GitHub,
-2. je fais un build avec le bon base href,
-3. je publie le dossier dist/monProjet/browser,
-4. j’active GitHub Pages dans les réglages du dépôt,
-5. je teste l’URL publique.
+2. je fais un build avec le bon base href (`--base-href "/angulacte/"`),
+3. je publie le dossier `dist/angulacte/browser` sur la branche `gh-pages`,
+4. j'active GitHub Pages dans les réglages du dépôt,
+5. je teste l'URL publique.
 
 ---
 
 ## 14. Exemple de séquence complète
 
 ```bash
-cd monProjet
+cd angularProject/angulacte
 npm install
-ng build --base-href "/mon-projet/"
+ng test --watch=false
+ng build --base-href "/angulacte/"
 npm install -D angular-cli-ghpages
-npx angular-cli-ghpages --dir=dist/monProjet/browser
+npx angular-cli-ghpages --dir=dist/angulacte/browser
 ```
 
 ---
@@ -239,10 +236,10 @@ npx angular-cli-ghpages --dir=dist/monProjet/browser
 
 GitHub Pages est une bonne solution pour montrer une application Angular en ligne rapidement.
 
-C’est très pratique pour :
+C'est très pratique pour :
 - un exercice,
 - un portfolio,
 - une démonstration,
 - un rendu de formation.
 
-> En revanche, si l’application dépend d’une API, il faudra aussi penser à publier le backend séparément.
+> En revanche, si l'application dépend d'une API, il faudra aussi penser à publier le backend séparément.

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { IEvenement, IEvenementSaisie } from '../model/IEvenement';
+import { API_URL } from './auth-service';
 
 
 // Service d'accès à l'API des évènements (backend Express-API-REST-Evenements).
@@ -11,10 +12,11 @@ import { IEvenement, IEvenementSaisie } from '../model/IEvenement';
 //
 // Convention du projet : le suffixe `$` signale une méthode qui renvoie un Observable.
 //
-// Authentification : les routes d'écriture (POST / PUT / DELETE) exigent un token JWT.
+// Authentification : les routes PUT et DELETE exigent un token JWT (dans la version
+// actuelle du backend, POST /evenements est publique).
 // Ce service n'a RIEN à faire pour ça : l'intercepteur `authInterceptor` ajoute l'en-tête
 // `Authorization: Bearer <token>` à toute requête qui commence par API_URL.
-// Il faut donc être connecté (AuthService.login) avant de créer / modifier / supprimer,
+// Il faut donc être connecté (AuthService.login$) avant de modifier / supprimer,
 // sinon le serveur répond 401.
 @Service()
 export class EvenementService {
@@ -24,7 +26,7 @@ export class EvenementService {
     // On réutilise API_URL (défini dans auth-service) : c'est cette même constante que
     // l'intercepteur compare pour décider d'ajouter le token. Une URL écrite « en dur »
     // différemment (ex. 127.0.0.1) ne recevrait pas le token.
-    private readonly apiUrl = `http://localhost:3001/evenements`;
+    private readonly apiUrl = `${API_URL}/evenements`;
 
     // ---------------------------------------------------------------- Lecture (publique)
 

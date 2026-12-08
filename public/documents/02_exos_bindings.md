@@ -1,7 +1,8 @@
 # Exercices — Bindings et Control Flow en Angular
 
-> **Prerequis** : Angular 17+, composants standalone.
+> **Prerequis** : Angular 22, composants standalone (voir [01_Angular_CLI.md](01_Angular_CLI.md)).
 > **Objectif** : Maitriser les differents types de bindings et la nouvelle syntaxe de control flow (`@if`, `@for`, `@switch`).
+> **Dans angulacte** : page `/exos-bindings`, menu **Exercices > ExosBindings**. Les demonstrations du cours sont sur `/textinterpolation`, `/bindings` et `/control-flow` (menu **Les bases**).
 
 ---
 
@@ -262,4 +263,45 @@ interface IArticle {
 | 9  | `@switch / @case / @default` |
 | 10 | Combinaison complete |
 
-> Les corrections sont fournies dans chaque sous-dossier `ebXX-*`.
+---
+
+## Organisation dans le projet angulacte
+
+Les 10 exercices sont des composants **enfants** du composant `ExosBindings` :
+
+```
+src/app/components/exos-bindings/
+├── exos-bindings.ts / .html     # la page /exos-bindings : un <select> + un @switch
+├── eb01-interpolation/
+├── eb02-property/
+├── ...
+└── eb10-combine/
+```
+
+**Creer un exercice** (exemple avec le n° 3) :
+
+```powershell
+ng g c components/exos-bindings/eb03-classes
+```
+
+Le CLI cree `eb03-classes.ts`, `.html`, `.scss` et `.spec.ts`, avec la classe `Eb03Classes` et le selecteur `cam-eb03-classes` (prefixe `cam` du projet).
+
+**L'afficher dans la page** : deux modifications dans le composant parent.
+
+1. `exos-bindings.ts` : ajouter `Eb03Classes` au tableau `imports`, et `'eb03-classes'` au tableau `sousComposants` (qui remplit le `<select>`).
+2. `exos-bindings.html` : ajouter un cas au `@switch` :
+
+```html
+@switch (selectedSousComposant) {
+    @case ('eb03-classes') {
+        <cam-eb03-classes/>
+    }
+    <!-- ... -->
+}
+```
+
+La page elle-meme utilise donc les notions des exercices : `[(ngModel)]` sur le `<select>`, `@for` pour generer les `<option>`, `@switch` pour afficher le bon exercice.
+
+> **Exercice 10** : l'interface `IArticle` est deja declaree dans `src/app/model/IArticle.ts`, importez-la plutot que de la recopier.
+
+Les corrections sont fournies dans chaque sous-dossier `ebXX-*`.

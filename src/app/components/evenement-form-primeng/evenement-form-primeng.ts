@@ -45,7 +45,7 @@ import { titreEvenementUniqueAsyncValidator } from '../../validators/titre-evene
   // MessageService n'est PAS fourni globalement par PrimeNG : on le déclare ici.
   // Chaque instance du composant a ainsi son propre service… et son propre <p-toast>.
   providers: [MessageService],
-  selector: 'app-evenement-form-primeng',
+  selector: 'cam-evenement-form-primeng',
   styleUrl: './evenement-form-primeng.scss',
   templateUrl: './evenement-form-primeng.html',
 })
@@ -57,7 +57,7 @@ export class EvenementFormPrimeng {
   private evenementService = inject(EvenementService);
 
   // Évènement émis vers le parent après une création réussie.
-  // Dans le template parent : <app-evenement-form-primeng (evenementAdded)="loadEvenements()"/>
+  // Dans le template parent : <cam-evenement-form-primeng (evenementAdded)="loadEvenements()"/>
   evenementAdded = output();
 
   // Le FormGroup vient d'Angular (@angular/forms), pas de PrimeNG :

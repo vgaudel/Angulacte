@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import { MenubarModule } from 'primeng/menubar';
 import { MenuItem } from 'primeng/api';
 import { PreferencesService } from '../../services/preferences-service';
+import { AuthService } from '../../services/auth-service';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EN-TÊTE V2 : barre de navigation RESPONSIVE avec PrimeNG (<p-menubar>)
@@ -20,18 +21,24 @@ import { PreferencesService } from '../../services/preferences-service';
 //   ├─────────────────────────────────┼──────────────────────────────────────────┤
 //   │ 12 balises <a routerLink> en    │ UN tableau de données (MenuItem[]) que   │
 //   │ dur dans le HTML                │ <p-menubar> transforme en menu           │
-//   │ liens tous au même niveau       │ liens rangés en 4 rubriques (sous-menus) │
+//   │ liens tous au même niveau       │ liens rangés en rubriques (sous-menus)   │
 //   │ aucun comportement sur mobile   │ sous 960 px de large, le menu se replie  │
 //   │                                 │ derrière un bouton « hamburger » (☰)     │
 //   │ routerLinkActive="active"       │ page courante calculée dans un computed()│
+//   │ aucune notion de connexion      │ rubrique « Compte » qui change selon que │
+//   │                                 │ l'utilisateur est connecté ou non        │
 //   └─────────────────────────────────┴──────────────────────────────────────────┘
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Nos propres types pour DÉCRIRE le menu : plus simples que MenuItem, qui compte
 // des dizaines de propriétés optionnelles. On les convertit en MenuItem plus bas.
+// Un lien mène à une ROUTE... ou déclenche une ACTION (ex. : « Se déconnecter »,
+// qui ne correspond à aucune page). D'où les deux propriétés optionnelles.
 interface Lien {
   label: string;
-  route: string; // chemin déclaré dans app.routes.ts, précédé d'un "/"
+  route?: string;         // chemin déclaré dans app.routes.ts, précédé d'un "/"
+  action?: () => void;    // fonction exécutée au clic
+  icon?: string;
 }
 
 interface Rubrique {
@@ -57,6 +64,9 @@ export class HeaderV2 {
   preferenceService = inject(PreferencesService);
 
   private router = inject(Router);
+
+  // Le service d'authentification : il dit si quelqu'un est connecté, et qui.
+  private auth = inject(AuthService);
 
   // ───────────────────────────────────────────────────────────── 1) Les données
   // Le menu est une simple DONNÉE : pour ajouter une page, on ajoute une ligne ici,
@@ -103,6 +113,33 @@ export class HeaderV2 {
     },
   ];
 
+  // La rubrique « Compte », elle, n'est PAS fixe : son contenu dépend de la connexion.
+  // C'est donc un computed() qui lit l'AuthService. Comme le token y est rangé dans un
+  // signal, cette rubrique est recalculée à chaque connexion / déconnexion, et le menu
+  // avec elle (puisque `menu`, plus bas, lit `compte`).
+  private compte = computed<Rubrique>(() => {
+    const utilisateur = this.auth.currentUser();
+
+    if (this.auth.isLoggedIn() && utilisateur) {
+      // Connecté : la rubrique porte le nom de l'utilisateur.
+      return {
+        label: utilisateur.username,
+        icon: 'pi pi-user',
+        liens: [{ label: 'Se déconnecter', icon: 'pi pi-sign-out', action: () => this.seDeconnecter() }],
+      };
+    }
+
+    // Déconnecté : on propose de se connecter ou de créer un compte.
+    return {
+      label: 'Compte',
+      icon: 'pi pi-user',
+      liens: [
+        { label: 'Se connecter', icon: 'pi pi-sign-in', route: '/login' },
+        { label: 'Créer un compte', icon: 'pi pi-user-plus', route: '/register' },
+      ],
+    };
+  });
+
   // ──────────────────────────────────────────────────── 2) L'URL de la page courante
   // Le Router publie ses évènements dans un Observable (router.events) : début de
   // navigation, fin, erreur... On ne garde que les navigations TERMINÉES
@@ -128,13 +165,15 @@ export class HeaderV2 {
   //   icon       → l'icône (classe PrimeIcons)
   //   items      → les sous-entrées : leur présence fait de l'entrée un SOUS-MENU
   //   routerLink → la route ; <p-menubar> génère lui-même le <a [routerLink]>
+  //   command    → une fonction appelée au clic (à la place d'une route)
   //   labelStyle → un style appliqué au libellé (ici : gras si page courante)
   menu = computed<MenuItem[]>(() => {
     // On retire l'éventuelle partie "?param=..." ou "#ancre" pour ne comparer
     // que le chemin : "/bindings?x=1" doit activer le lien "/bindings".
     const chemin = this.urlCourante().split(/[?#]/)[0];
 
-    return this.rubriques.map((rubrique) => ({
+    // La rubrique « Compte » est ajoutée en dernier : elle s'affiche à droite des autres.
+    return [...this.rubriques, this.compte()].map((rubrique) => ({
       label: rubrique.label,
       icon: rubrique.icon,
       // La rubrique est en gras si l'UN de ses liens mène à la page courante :
@@ -142,11 +181,20 @@ export class HeaderV2 {
       labelStyle: rubrique.liens.some((lien) => lien.route === chemin) ? GRAS : undefined,
       items: rubrique.liens.map((lien) => ({
         label: lien.label,
+        icon: lien.icon,
         routerLink: lien.route,
+        command: lien.action,
         labelStyle: lien.route === chemin ? GRAS : undefined,
       })),
     }));
   });
+
+  // Déconnexion : on oublie le token, puis on quitte la page courante, qui est
+  // peut-être réservée aux utilisateurs connectés.
+  private seDeconnecter(): void {
+    this.auth.logout();
+    this.router.navigateByUrl('/');
+  }
 
   // Remarque : <p-menubar> ajoute déjà la classe "p-menubar-item-link-active" au
   // lien de la page courante (il utilise routerLinkActive en interne), mais le thème

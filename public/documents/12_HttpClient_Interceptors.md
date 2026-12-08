@@ -1,6 +1,6 @@
 # HttpClient et les Interceptors en Angular
 
-> **Prérequis** : Angular 20+, composants standalone, `inject()`, notions de base sur les Observables (RxJS).
+> **Prérequis** : Angular 22, composants standalone, `inject()`, notions de base sur les Observables (RxJS).
 > **Objectif** : Savoir configurer `HttpClient`, effectuer des requêtes vers une API REST, et centraliser des comportements transverses (authentification, gestion d'erreurs) grâce aux **interceptors fonctionnels**.
 > **Application concrète** : l'intercepteur d'authentification de ce projet est décrit en détail dans [13_Authentification_JWT.md](13_Authentification_JWT.md).
 
@@ -8,10 +8,10 @@
 
 ## 1. À quoi sert HttpClient ?
 
-Une application front a besoin de **dialoguer avec un serveur** : récupérer des produits, envoyer un formulaire, se connecter... `HttpClient` est le service d'Angular dédié à ces échanges HTTP. Il apporte :
+Une application front a besoin de **dialoguer avec un serveur** : récupérer des évènements, envoyer un formulaire, se connecter... `HttpClient` est le service d'Angular dédié à ces échanges HTTP. Il apporte :
 
 - Une API simple : `get`, `post`, `put`, `delete`, `patch`.
-- Le **typage** des réponses (`get<IProduct[]>(...)`).
+- Le **typage** des réponses (`get<IEvenement[]>(...)`).
 - La gestion des **Observables** (annulation, retry, transformation).
 - Un système d'**interceptors** pour factoriser la logique commune.
 
@@ -22,7 +22,7 @@ Une application front a besoin de **dialoguer avec un serveur** : récupérer de
 Pas de `HttpClientModule` : on **fournit** `HttpClient` dans la configuration de l'application. C'est aussi ici qu'on enregistre les interceptors.
 
 ```typescript
-// app.config.ts
+// app.config.ts (angulacte)
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -35,47 +35,70 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // Les intercepteurs s'exécutent dans l'ordre du tableau.
     provideHttpClient(withInterceptors([authInterceptor])),
+    providePrimeNG({ /* ... voir 16_PrimeNG.md */ }),
   ],
 };
 ```
 
-> **Piège classique** : sans `withInterceptors([...])`, l'intercepteur existe mais **n'est jamais appelé**. Aucune erreur, simplement aucun effet.
+> **Piège classique** : sans `withInterceptors([...])`, l'intercepteur existe mais **n'est jamais appelé**. Aucune erreur, simplement aucun effet : le serveur répond `401 Token manquant`.
+
+> Dans Angular 22, `HttpClient` peut être injecté même sans `provideHttpClient()` (il est fourni à la racine, comme un `@Service()`). Mais c'est `provideHttpClient(...)` qui permet de le **configurer**, notamment d'enregistrer les intercepteurs.
 
 ---
 
 ## 3. Effectuer des requêtes
 
-On injecte `HttpClient` dans un **service**, puis on appelle la méthode correspondant au verbe HTTP. Exemple tiré du projet (`product-service.ts`) :
+On injecte `HttpClient` dans un **service**, puis on appelle la méthode correspondant au verbe HTTP. Extrait de `services/evenement-service.ts` :
 
 ```typescript
 @Service()
-export class ProductService {
+export class EvenementService {
 
     private http = inject(HttpClient);
-    private readonly apiUrl = "http://localhost:3000";
 
-    getAllProducts$(): Observable<IProduct[]>{
-        return this.http.get<IProduct[]>(this.apiUrl + '/products');
+    // API_URL ('http://localhost:3001') est déclarée UNE fois, dans auth-service.ts.
+    private readonly apiUrl = `${API_URL}/evenements`;
+
+    // GET /evenements
+    getAllEvenements$(): Observable<IEvenement[]> {
+        return this.http.get<IEvenement[]>(this.apiUrl);
     }
 
-    createProduct$(productToCreate: Omit<IProduct, 'id'>): Observable<IProduct>{
-        return this.http.post<IProduct>(this.apiUrl + '/products', productToCreate);
+    // POST /evenements -> renvoie l'évènement créé, AVEC son id généré par le serveur.
+    createEvenement$(evenement: IEvenementSaisie): Observable<IEvenement> {
+        return this.http.post<IEvenement>(this.apiUrl, evenement);
     }
 
-    deleteProductById$(id: string): Observable<{message: string}>{
-        return this.http.delete<{message: string}>(this.apiUrl + "/products/" + id);
+    // DELETE /evenements/:id (token JWT exigé par le serveur)
+    deleteEvenementById$(id: string): Observable<{ message: string }> {
+        return this.http.delete<{ message: string }>(`${this.apiUrl}/${encodeURIComponent(id)}`);
     }
 }
 ```
 
-> **Important** : un Observable ne fait **rien** tant que personne ne s'y **abonne** (`.subscribe()`), ou tant qu'on ne le passe pas à un `| async` dans le template.
+Trois conventions du projet :
+
+- le suffixe **`$`** signale une méthode qui renvoie un Observable ;
+- **`IEvenementSaisie`** (`Omit<IEvenement, 'id'>`) : on n'envoie jamais l'`id`, c'est le serveur qui le génère ;
+- **`encodeURIComponent`** protège les valeurs placées dans l'URL (un titre contenant `/` ou des accents).
+
+> **Important** : un Observable ne fait **rien** tant que personne ne s'y **abonne** (`.subscribe()`), ou tant qu'on ne le passe pas à un `| async` dans le template, ou à `toSignal()`.
 
 ```typescript
-this.productService.getAllProducts$().subscribe({
-  next: (produits) => (this.dataSource.data = produits),
-  error: (err) => this.error.set(`Erreur du backEnd: ${err.message || err}`),
+// components/evenement-table-primeng/evenement-table-primeng.ts
+this.evenementService.getAllEvenements$().subscribe({
+  next: (evenements) => {
+    this.evenements.set(evenements);
+    this.chargement.set(false);
+  },
+  error: (err: HttpErrorResponse) => {
+    this.error.set(`Erreur du backend : ${err.message}`);
+    this.chargement.set(false);
+  },
 });
 ```
+
+> **Pourquoi pas de `unsubscribe()` ?** Une requête `HttpClient` émet **une** réponse, puis se termine (*complete*) : l'abonnement se ferme tout seul. Ce n'est pas le cas d'un flux infini comme `interval()` (voir [07_Cycle_De_Vie.md](07_Cycle_De_Vie.md)).
 
 ---
 
@@ -84,13 +107,13 @@ this.productService.getAllProducts$().subscribe({
 ```typescript
 import { HttpParams, HttpHeaders } from '@angular/common/http';
 
-rechercher(terme: string) {
+rechercher$(terme: string): Observable<IEvenement[]> {
   const params = new HttpParams().set('q', terme).set('limite', 20);
   const headers = new HttpHeaders().set('Accept', 'application/json');
 
-  return this.http.get<IProduct[]>(this.apiUrl + '/products', { params, headers });
+  return this.http.get<IEvenement[]>(this.apiUrl, { params, headers });
 }
-// → GET .../products?q=terme&limite=20
+// → GET http://localhost:3001/evenements?q=terme&limite=20
 ```
 
 ---
@@ -105,16 +128,18 @@ Un **interceptor** est une fonction qui **s'intercale** entre votre appel et le 
 - Afficher un **indicateur de chargement** global.
 
 ```
-Composant → ProductService → HttpClient → [Intercepteur 1] → [Intercepteur 2] → Serveur
-                                              ↑ ajoute le token   ↑ log
+Composant → EvenementService → HttpClient → [Intercepteur 1] → [Intercepteur 2] → Serveur
+                                               ↑ ajoute le token   ↑ log
 ```
 
 **Sans** intercepteur, il faudrait écrire l'en-tête `Authorization` dans **chaque** méthode de **chaque** service (et en oublier). **Avec**, on l'écrit une fois, et les services restent inchangés.
 
 ### a) Intercepteur d'authentification (celui du projet)
 
+Le squelette se génère avec `ng g interceptor interceptors/auth`. Version simplifiée de `interceptors/auth-interceptor.ts` (la version complète, qui gère aussi la réponse `401`, est expliquée dans [13_Authentification_JWT.md](13_Authentification_JWT.md)) :
+
 ```typescript
-// interceptors/auth-interceptor.ts
+// interceptors/auth-interceptor.ts (simplifié)
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const auth = inject(AuthService);
     const token = auth.getToken();
@@ -178,18 +203,18 @@ Angular propose aussi une API **réactive** basée sur les signals pour **lire**
 ```typescript
 import { httpResource } from '@angular/common/http';
 
-export class ProduitDetail {
+export class EvenementDetail {
   id = input.required<string>();
   // La requête se relance automatiquement si l'id (signal) change.
-  produit = httpResource<IProduct>(() => `http://localhost:3000/products/${this.id()}`);
+  evenement = httpResource<IEvenement>(() => `${API_URL}/evenements/${this.id()}`);
 }
 ```
 
 ```html
-@if (produit.isLoading()) {
+@if (evenement.isLoading()) {
   <p>Chargement…</p>
-} @else if (produit.value(); as p) {
-  <h2>{{ p.name }}</h2>
+} @else if (evenement.value(); as e) {
+  <h2>{{ e.titre }}</h2>
 }
 ```
 
@@ -199,28 +224,38 @@ Les requêtes passent aussi par les intercepteurs enregistrés.
 
 ## 7. Tester un intercepteur
 
-On vérifie l'en-tête réellement envoyé avec `HttpTestingController` (voir `auth-interceptor.spec.ts`) :
+On vérifie l'en-tête réellement envoyé avec `HttpTestingController`. Extrait de `interceptors/auth-interceptor.spec.ts` :
 
 ```typescript
+const token = fauxToken();                          // src/app/testing/faux-token.ts
+localStorage.setItem(TOKEN_STORAGE_KEY, token);     // un utilisateur « connecté »
+
 TestBed.configureTestingModule({
   providers: [
-    provideHttpClient(withInterceptors([authInterceptor])),
-    provideHttpClientTesting(),
-    { provide: AuthService, useValue: { getToken: () => 'abc.def.ghi', logout } },
+    provideRouter([]),
+    provideHttpClient(withInterceptors([authInterceptor])),   // comme dans app.config.ts
+    provideHttpClientTesting(),                               // faux backend
   ],
 });
 
-http.get('http://localhost:3000/products').subscribe();
-const req = controller.expectOne('http://localhost:3000/products');
-expect(req.request.headers.get('Authorization')).toBe('Bearer abc.def.ghi');
+http.delete(`${API_URL}/evenements/1`).subscribe();
+const req = httpMock.expectOne(`${API_URL}/evenements/1`);
+expect(req.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
+req.flush(null, { status: 204, statusText: 'No Content' });
 ```
+
+- `provideHttpClientTesting()` **remplace le réseau** : aucune requête ne part vraiment.
+- `expectOne(url)` retrouve la requête envoyée (et échoue s'il n'y en a pas exactement une).
+- `flush(corps, { status })` simule la réponse du serveur : `200`, `401`, `409`…
+
+Le même fichier vérifie aussi qu'**aucun** en-tête n'est envoyé à un autre serveur, et qu'une réponse `401` déconnecte l'utilisateur.
 
 ---
 
 ## 8. Bonnes pratiques
 
 - **Centraliser les appels HTTP dans des services**, jamais directement dans les composants.
-- **Typer** les réponses (`get<IProduct[]>`).
+- **Typer** les réponses (`get<IEvenement[]>`).
 - **Ne jamais muter** une requête : utiliser `req.clone()`.
 - **Un interceptor = une responsabilité**.
 - **Ne jamais envoyer un token à un serveur tiers.**
@@ -241,3 +276,11 @@ expect(req.request.headers.get('Authorization')).toBe('Bearer abc.def.ghi');
 | `HttpTestingController` | Tester les requêtes envoyées |
 
 `HttpClient` gère la **communication**, les **interceptors** factorisent tout ce qui doit s'appliquer à **chaque** requête.
+
+---
+
+## 10. Exercices
+
+1. **Journal des requêtes** : créez un `logInterceptor` (`ng g interceptor interceptors/log`) qui affiche dans la console la méthode, l'URL et la **durée** de chaque requête (`Date.now()` avant l'appel, opérateur `tap` ou `finalize` sur la réponse). Enregistrez-le **après** `authInterceptor` : l'en-tête `Authorization` est-il visible dans `req.headers` ? Et si vous l'enregistrez **avant** ?
+2. **Erreur réseau** : sur `/evenementsprimeng`, arrêtez le backend puis rechargez la page. Quel est le `status` de l'`HttpErrorResponse` ? Affichez un message clair (« Le serveur est injoignable ») quand `status === 0`, comme le fait `login.ts`.
+3. **Compter les évènements** : ajoutez au-dessus du tableau « N évènements », obtenu avec `EvenementService.countEvenements$()` converti en signal par `toSignal()`.

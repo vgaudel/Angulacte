@@ -1,7 +1,9 @@
 # Exercices — Signals & Computed Signals en Angular
 
-> **Prérequis** : Angular 17+, notions de base sur les composants.  
+> **Prérequis** : Angular 22, notions de base sur les composants.  
 > **Objectif** : Maîtriser `signal()`, `.set()`, `.update()`, `computed()` et `effect()`.
+>
+> **Dans angulacte** : démonstrations commentées sur la page `/signals` (menu **Les bases > Signals**), exercices sur `/exos-signals` (menu **Exercices > ExosSignals**). Voir la dernière partie de ce document.
 
 ---
 
@@ -59,6 +61,8 @@ Bonjour, Marie !
 
 **Contraintes** :
 - Si le champ est vide, afficher : `Bonjour, inconnu !`
+
+> **Piège** : avec un signal, on écrit `[(ngModel)]="prenom"`, **sans** parenthèses. Angular lit et écrit lui-même dans le signal. `[(ngModel)]="prenom()"` ne compile pas : on ne peut pas écrire dans le résultat d'un appel de fonction. N'oubliez pas `FormsModule` dans les `imports`.
 
 ---
 
@@ -208,3 +212,65 @@ produits = signal(['Pomme', 'Poire', 'Fraise', 'Mangue', 'Pastèque', 'Papaye'])
 | 8 | `effect()`, effets de bord |
 | 9 | `computed()` multiples, pipes |
 | 10 | `computed()` + filtre sur tableau |
+
+---
+
+## Dans le projet angulacte
+
+### La page de démonstration `/signals`
+
+Le composant `components/signals/signals.ts` contient des démonstrations commentées, à lire avant les exercices :
+
+| Démo | Notion |
+|------|--------|
+| 1 | propriété classique **vs** signal : en mode *zoneless* (le mode par défaut d'Angular 22, sans `zone.js`), modifier une propriété ordinaire dans un `setTimeout` ne met **pas** l'écran à jour ; modifier un signal, si |
+| 2 | `computed()` : prix TTC dérivé du prix HT et de la TVA |
+| 3 | `.update()` pour un compteur |
+| 4 | signal de type tableau : mise à jour **immuable** (`[...liste, nouveau]`, jamais `push`) |
+| 5 | `untracked()` : lire un signal sans s'y abonner |
+| 7 | `effect()` : réagir à un changement |
+
+### Les exercices `/exos-signals`
+
+Chaque exercice est un composant enfant de `ExosSignals` :
+
+```
+src/app/components/exos-signals/
+├── exos-signals.ts / .html   # la page : affiche les exercices les uns sous les autres
+├── ex01-compteur/            # exercice 1 (corrigé)
+├── ex02-signal-texte/        # exercice 2
+└── ex03-surface/             # exercice 3
+```
+
+Pour ajouter l'exercice 4 :
+
+```powershell
+ng g c components/exos-signals/ex04-toggle
+```
+
+puis, dans le parent :
+
+1. `exos-signals.ts` : ajouter `Ex04Toggle` au tableau `imports` ;
+2. `exos-signals.html` : ajouter la balise `<cam-ex04-toggle/>`.
+
+La correction de l'exercice 1 (`ex01-compteur.ts`) montre une bonne pratique : l'interdiction de descendre sous 0 est exprimée **deux fois**, dans la logique (`update` qui plafonne à 0) **et** dans l'affichage, avec un `computed()` qui désactive le bouton :
+
+```typescript
+compteur = signal(0);
+isDisabled = computed(() => this.compteur() <= 0);
+```
+
+```html
+<button [disabled]="isDisabled()" (click)="decrement()">-1</button>
+```
+
+### Les signals dans le reste du projet
+
+Les signals ne servent pas qu'aux exercices. Repérez-les dans le code de l'application :
+
+| Fichier | Ce qu'il montre |
+|---------|-----------------|
+| `services/preferences-service.ts` | un signal **partagé** (`couleurPreferee`) lu par le header et le footer, et un `effect()` qui le sauvegarde dans le `localStorage` à chaque changement (exercice 8 en situation réelle) |
+| `services/auth-service.ts` | un signal `token` et un `computed()` `currentUser` **déduit** du token : une seule source de vérité |
+| `components/header-v2/header-v2.ts` | `toSignal()` pour convertir les évènements du routeur en signal, puis un `computed()` qui reconstruit le menu à chaque navigation et à chaque connexion |
+| `components/login/login.ts` | un formulaire dont le modèle est un signal (Signal Forms, [09_Signal_Forms.md](09_Signal_Forms.md)) |

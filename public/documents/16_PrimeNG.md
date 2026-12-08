@@ -516,20 +516,24 @@ cd BackEnd/Express-API-REST-Evenements
 npm run dev
 ```
 
-Le service Angular appelle `http://localhost:3001/evenements` (constante `apiUrl` de `evenement-service.ts`) : le backend doit donc écouter sur le port **3001**. Ce port est lu dans le fichier `.env` du backend (`PORT=3001`). Si vous créez ce fichier en copiant `.env.example`, pensez à changer la valeur, qui y vaut `3000`.
+Le service Angular appelle `http://localhost:3001/evenements` (constante `API_URL`, déclarée dans `services/auth-service.ts` et réutilisée par `evenement-service.ts`) : le backend doit donc écouter sur le port **3001**. Ce port est lu dans le fichier `.env` du backend (`PORT=3001`). Si vous créez ce fichier en copiant `.env.example`, pensez à changer la valeur, qui y vaut `3000`.
 
 **2. L'application Angular.** Dans `angularProject/angulacte` : `ng serve`, puis ouvrez `http://localhost:4200/evenementsprimeng`.
 
-**Ce qui fonctionne, et ce qui ne fonctionne pas encore :**
+**3. La connexion.** Les deux pages sont réservées aux utilisateurs connectés (`canActivate: [authGuard]`) : vous êtes d'abord redirigé vers `/login`. Connectez-vous avec le compte de démonstration du backend, `admin` / `admin123` (ou créez un compte sur `/register`) : vous revenez automatiquement sur le tableau. Le fonctionnement complet est décrit dans [13_Authentification_JWT.md](13_Authentification_JWT.md).
+
+**Les requêtes envoyées :**
 
 | Action | Requête envoyée | Le backend exige-t-il un token ? | Résultat dans le projet |
 |--------|-----------------|----------------------------------|-------------------------|
 | Afficher la liste | `GET /evenements` | non | ✅ |
 | Vérifier qu'un titre est libre | `GET /evenements/exists/:titre` | non | ✅ |
 | Ajouter un évènement | `POST /evenements` | **non** dans la version actuelle du backend | ✅ |
-| Supprimer un évènement | `DELETE /evenements/:id` | **oui** (token JWT) | ❌ erreur 401 |
+| Supprimer un évènement | `DELETE /evenements/:id` | **oui** (token JWT) | ✅ le token est ajouté par `authInterceptor` |
 
-La suppression échoue parce que le backend exige un token JWT pour `DELETE`, alors que le projet Angular n'a pas encore d'`AuthService` ni d'intercepteur pour l'envoyer (voir [12_HttpClient_Interceptors.md](12_HttpClient_Interceptors.md) et [13_Authentification_JWT.md](13_Authentification_JWT.md)). C'est d'ailleurs un bon test de la gestion d'erreur : après la confirmation, un toast rouge « Suppression impossible » affiche le message renvoyé par le serveur, `Token manquant (en-tête Authorization: Bearer <token>)`. L'exercice 6 de la section « Exercices sur l'exemple » propose de corriger ce point (compte de démonstration du backend : `admin` / `admin123`).
+Ni le tableau ni `EvenementService` ne s'occupent du token : l'intercepteur `authInterceptor` ajoute l'en-tête `Authorization: Bearer <token>` à toute requête destinée à l'API (voir [12_HttpClient_Interceptors.md](12_HttpClient_Interceptors.md)). Vérifiez-le dans l'onglet **Réseau** de F12 en supprimant un évènement.
+
+> **Tester la gestion d'erreur** : dans les outils de développement (F12 → **Application** → **Local Storage**), modifiez les derniers caractères de la valeur de `auth.token` (la **signature**, après le dernier point), puis rechargez la page (F5) pour que l'application relise le token. Angular, qui ne sait que **lire** le payload, vous croit toujours connecté. Supprimez un évènement : le serveur, lui, vérifie la signature et répond `401`. Le tableau affiche un toast rouge « Suppression impossible » avec le message du serveur, et l'intercepteur vous déconnecte et vous renvoie vers `/login`.
 
 ### Comment la page est branchée : du clic dans le menu à l'affichage
 
@@ -547,13 +551,13 @@ La suppression échoue parce que le backend exige un token JWT pour `DELETE`, al
 },
 ```
 
-**② La route** (`app.routes.ts`). Contrairement aux routes `bindings` ou `control-flow`, le composant n'est pas importé en haut du fichier : il est chargé à la demande avec `loadComponent`. La partie 3 ci-dessous explique pourquoi.
+**② La route** (`app.routes.ts`). Contrairement aux routes `bindings` ou `control-flow`, le composant n'est pas importé en haut du fichier : il est chargé à la demande avec `loadComponent`. La partie 3 ci-dessous explique pourquoi. `canActivate: [authGuard]` réserve la page aux utilisateurs connectés ([08_Guards.md](08_Guards.md)).
 
 ```typescript
-{ path: 'evenementsprimeng',
+{ path: 'evenementsprimeng', canActivate: [authGuard],
   loadComponent: () => import('./components/evenement-table-primeng/evenement-table-primeng')
                          .then(m => m.EvenementTablePrimeng) },
-{ path: 'evenementformprimeng',
+{ path: 'evenementformprimeng', canActivate: [authGuard],
   loadComponent: () => import('./components/evenement-form-primeng/evenement-form-primeng')
                          .then(m => m.EvenementFormPrimeng) },
 ```
@@ -563,7 +567,7 @@ La suppression échoue parce que le backend exige un token JWT pour `DELETE`, al
 **④ Le formulaire est un composant enfant du tableau.** En haut de `evenement-table-primeng.html` :
 
 ```html
-<app-evenement-form-primeng (evenementAdded)="loadEvenements()"/>
+<cam-evenement-form-primeng (evenementAdded)="loadEvenements()"/>
 ```
 
 Après une création réussie, le formulaire émet `evenementAdded`, et le tableau parent se recharge.
@@ -888,43 +892,56 @@ private supprimer(evenement: IEvenement): void {
 
 ### 3. Le chargement différé des routes (*lazy loading*)
 
-PrimeNG est volumineux. Si les composants PrimeNG étaient importés directement dans `app.routes.ts` (`component: EvenementTablePrimeng`, comme pour `bindings`), tout leur code serait téléchargé **au démarrage**, même par un utilisateur qui ne visite jamais les pages des évènements. Avec `loadComponent` (voir [15_Routing.md](15_Routing.md)), ce code n'est téléchargé qu'à la **première visite** de la page.
+PrimeNG est volumineux. Si les composants PrimeNG étaient importés directement dans `app.routes.ts` (`component: EvenementTablePrimeng`, comme pour `bindings`), tout leur code serait téléchargé **au démarrage**, même par un utilisateur qui ne visite jamais les pages des évènements. Avec `loadComponent` (voir [05_Routing.md](05_Routing.md)), ce code n'est téléchargé qu'à la **première visite** de la page.
 
 Voici ce que donne `ng build` sur le projet, dans les deux cas :
 
 | Routes PrimeNG déclarées avec… | Bundle initial | Résultat |
 |--------------------------------|----------------|----------|
 | `component:` (import direct) | 1,43 Mo | ❌ `[ERROR] bundle initial exceeded maximum budget. Budget 1.00 MB was not met by 434.05 kB with a total of 1.43 MB.` : **le build échoue** |
-| `loadComponent:` (version du projet) | 786,93 ko | ⚠️ `[WARNING]` (au-delà de 500 ko), mais le build réussit |
+| `loadComponent:` (version du projet) | 791,35 ko | ⚠️ `[WARNING]` (au-delà de 500 ko), mais le build réussit |
+
+> La ligne `component:` a été mesurée avant l'ajout de la connexion (partie suivante) : le total serait aujourd'hui de quelques ko de plus, et le build échouerait toujours.
 
 Et la sortie détaillée de la version du projet :
 
 ```
 Initial chunk files | Names                   |  Raw size | Estimated transfer size
-main-….js           | main                    | 772.00 kB |               175.48 kB
+main-….js           | main                    | 776.43 kB |               176.58 kB
 styles-….css        | styles                  |  14.93 kB |                 2.49 kB
 
-                    | Initial total           | 786.93 kB |               177.97 kB
+                    | Initial total           | 791.35 kB |               179.07 kB
 
 Lazy chunk files    | Names                   |  Raw size | Estimated transfer size
-chunk-….js          | evenement-table-primeng | 536.54 kB |                84.88 kB
-chunk-….js          | -                       | 123.23 kB |                18.99 kB
-chunk-….js          | evenement-form-primeng  | 103 bytes |               103 bytes
+chunk-….js          | evenement-table-primeng | 536.62 kB |                84.94 kB
+chunk-….js          | -                       |  62.60 kB |                 9.22 kB
+chunk-….js          | -                       |  61.16 kB |                11.96 kB
+chunk-….js          | -                       |  39.98 kB |                10.80 kB
+chunk-….js          | register                |   4.84 kB |                 1.73 kB
+chunk-….js          | login                   |   3.84 kB |                 1.55 kB
+chunk-….js          | evenement-form-primeng  | 131 bytes |               131 bytes
 ```
 
 Comment lire ce tableau :
 
 - **Raw size** est la taille réelle des fichiers ; **Estimated transfer size** est une estimation de leur taille une fois compressés par le serveur, c'est-à-dire ce qui transite vraiment sur le réseau.
 - **Initial chunk files** : ce que le navigateur télécharge au démarrage, quelle que soit la page.
-- **Lazy chunk files** : les morceaux téléchargés à la demande. Il y en a **trois**, et non deux :
-  - `evenement-table-primeng` (536 ko) : le tableau et ce que lui seul utilise (`p-table`, le paginator, la boîte de confirmation…) ;
-  - le morceau **sans nom** (123 ko) : le code **commun** aux deux routes, c'est-à-dire le formulaire et les modules PrimeNG qu'il utilise. Le tableau contenant le formulaire, le *bundler* (esbuild) le met à part pour qu'il ne soit téléchargé qu'une fois ;
-  - `evenement-form-primeng` (103 octets) : il ne contient **qu'une ligne**, qui réexporte le formulaire depuis le morceau commun :
+- **Lazy chunk files** : les morceaux téléchargés à la demande. Le projet a **quatre** routes en `loadComponent` (`evenementsprimeng`, `evenementformprimeng`, `login`, `register`), mais le tableau compte **sept** morceaux :
+  - les morceaux **nommés** portent le nom du fichier du composant. Chacun ne contient que ce que **sa** page est seule à utiliser : `p-table`, le paginator et la boîte de confirmation pour `evenement-table-primeng` (536 ko), le composant lui-même pour `login` et `register` (moins de 5 ko chacun) ;
+  - les trois morceaux **sans nom** contiennent du code **commun** à plusieurs routes. Le *bundler* (esbuild) le met à part pour qu'il ne soit téléchargé qu'**une fois**, quelle que soit la page visitée en premier :
+
+    | Morceau sans nom | Contenu | Utilisé par |
+    |------------------|---------|-------------|
+    | 62,60 ko | les modules PrimeNG des champs et des boutons (`pInputText`, `p-message`, `p-button`) | les quatre pages |
+    | 61,16 ko | le formulaire `EvenementFormPrimeng`, les Reactive Forms, `p-floatlabel`, `p-iconfield`, `p-toast` | le tableau (qui contient le formulaire) et le formulaire seul |
+    | 39,98 ko | les Signal Forms (`@angular/forms/signals`) | `login` et `register` |
+
+  - `evenement-form-primeng` (131 octets) : il ne contient **qu'une ligne**, qui réexporte le formulaire depuis le morceau commun de 61 ko :
     ```javascript
-    import{u as eo}from"./chunk-Byc_waLg.js";import"./main-RY5PGWW4.js";export{eo as EvenementFormPrimeng};
+    import{t as Kt}from"./chunk-DhGayYZt.js";import"./main-VG5X4RXB.js";import"./chunk-Bw2zoBdC.js";export{Kt as EvenementFormPrimeng};
     ```
 
-En pratique, la première visite de `/evenementformprimeng` télécharge 103 octets et 123 ko. Si l'utilisateur va ensuite sur `/evenementsprimeng`, seuls les 536 ko du tableau manquent : le morceau commun est déjà là.
+En pratique, la première visite de `/evenementformprimeng` télécharge 131 octets, 61 ko et 62 ko. Si l'utilisateur va ensuite sur `/evenementsprimeng`, seuls les 536 ko du tableau manquent : les morceaux communs sont déjà là. De même, `/login` télécharge 3,84 ko + 40 ko de Signal Forms (+ les 62 ko PrimeNG s'ils ne sont pas encore chargés) ; `/register` n'ajoute ensuite que ses propres 4,84 ko. Vous pouvez le vérifier dans l'onglet **Réseau** de F12, filtre **JS**.
 
 **Pourquoi le bundle initial dépasse-t-il encore 500 ko ?** Parce que certains éléments de PrimeNG doivent être prêts **dès le démarrage**, sur toutes les pages. Voici ce qu'on mesure en les ajoutant un par un :
 
@@ -932,9 +949,10 @@ En pratique, la première visite de `/evenementformprimeng` télécharge 103 oct
 |---------------------------|--------|-------|
 | Angular et les pages de l'application, sans PrimeNG (ancien `Header`) | 438,12 ko | — |
 | + `providePrimeNG` et le thème Aura (`app.config.ts`) | 652,73 ko | + 214,61 ko |
-| + la barre `<p-menubar>` de `HeaderV2` (version actuelle) | 786,93 ko | + 134,20 ko |
+| + la barre `<p-menubar>` de `HeaderV2` | 786,93 ko | + 134,20 ko |
+| + la connexion : `AuthService`, intercepteur, guards, rubrique « Compte » (version actuelle) | 791,35 ko | + 4,42 ko |
 
-La configuration et le thème sont lus au démarrage ; quant au header, il est affiché sur **toutes** les pages : ni l'un ni l'autre ne peut être chargé à la demande. On ne peut différer que ce qui n'est utilisé que sur certaines pages, comme le tableau et le formulaire.
+La configuration et le thème sont lus au démarrage ; quant au header, il est affiché sur **toutes** les pages : ni l'un ni l'autre ne peut être chargé à la demande. Il en va de même pour l'`AuthService`, l'intercepteur et les guards : le header les utilise, et le `Router` exécute les guards **avant** de télécharger la page qu'ils protègent. On ne peut différer que ce qui n'est utilisé que sur certaines pages, comme le tableau, le formulaire ou les pages de connexion et d'inscription.
 
 **Les seuils** viennent de la section `budgets` d'`angular.json` (configuration `production`) :
 
@@ -953,7 +971,7 @@ L'en-tête de l'application est le composant `HeaderV2` (`components/header-v2/`
 | | `Header` (ancien) | `HeaderV2` |
 |---|---|---|
 | Liens | 12 balises `<a routerLink>` écrites dans le HTML | un **tableau de données** (`MenuItem[]`) que `<p-menubar>` transforme en menu |
-| Organisation | tous au même niveau | 4 rubriques, chacune avec son sous-menu |
+| Organisation | tous au même niveau | 5 rubriques, chacune avec son sous-menu, dont « Compte » (connexion) |
 | Sur petit écran | les liens débordent | sous 960 px de large, repli derrière un bouton ☰ |
 | Page courante | `routerLinkActive="active"` + classe CSS | calculée dans un `computed()` |
 | Ombre colorée | `box-shadow` + variable `--couleur-ombre` | **identique** |
@@ -977,24 +995,42 @@ L'en-tête de l'application est le composant `HeaderV2` (`components/header-v2/`
 
 #### Le modèle : des données, pas du HTML
 
-Dans `header-v2.ts`, le menu est d'abord décrit avec deux petits types maison, `Rubrique` et `Lien` (voir l'extrait de la rubrique « Évènements » au début de l'exemple). Un `computed()` les convertit ensuite en `MenuItem`, le type attendu par `<p-menubar>` :
+Dans `header-v2.ts`, le menu est d'abord décrit avec deux petits types maison, `Rubrique` et `Lien` (voir l'extrait de la rubrique « Évènements » au début de l'exemple) :
+
+```typescript
+interface Lien {
+  label: string;
+  route?: string;          // un lien mène à une route...
+  action?: () => void;     // ... ou déclenche une action (la déconnexion)
+  icon?: string;
+}
+```
+
+Les quatre premières rubriques sont **fixes** : elles sont rangées dans le tableau `rubriques`. La cinquième, « Compte », **dépend de la connexion** : c'est un `computed()` qui lit l'`AuthService` (« Se connecter » et « Créer un compte » pour un visiteur, le nom de l'utilisateur et « Se déconnecter » une fois connecté). Son fonctionnement est détaillé dans [13_Authentification_JWT.md](13_Authentification_JWT.md), §9.
+
+Un dernier `computed()` convertit le tout en `MenuItem`, le type attendu par `<p-menubar>` :
 
 ```typescript
 menu = computed<MenuItem[]>(() => {
   const chemin = this.urlCourante().split(/[?#]/)[0];
 
-  return this.rubriques.map((rubrique) => ({
+  // La rubrique « Compte » est ajoutée en dernier : elle s'affiche à droite des autres.
+  return [...this.rubriques, this.compte()].map((rubrique) => ({
     label: rubrique.label,
     icon: rubrique.icon,
     labelStyle: rubrique.liens.some((lien) => lien.route === chemin) ? GRAS : undefined,
     items: rubrique.liens.map((lien) => ({
       label: lien.label,
+      icon: lien.icon,
       routerLink: lien.route,
+      command: lien.action,
       labelStyle: lien.route === chemin ? GRAS : undefined,
     })),
   }));
 });
 ```
+
+Comme `menu` lit `this.compte()`, qui lit lui-même le signal du token de l'`AuthService`, le menu est **recalculé** à chaque connexion et à chaque déconnexion : aucune ligne de code ne « rafraîchit » la barre.
 
 | Propriété du `MenuItem` | Rôle |
 |-------------------------|------|
@@ -1002,9 +1038,10 @@ menu = computed<MenuItem[]>(() => {
 | `icon` | l'icône, sous forme de classe PrimeIcons (`'pi pi-calendar'`) |
 | `items` | les sous-entrées : leur **présence** fait de l'entrée un sous-menu |
 | `routerLink` | la route. `<p-menubar>` génère lui-même le `<a [routerLink]>` |
+| `command` | une fonction appelée au **clic**, à la place d'une route : ici, la déconnexion (`this.auth.logout()` puis retour à l'accueil) |
 | `labelStyle` | un style appliqué au libellé : ici, le gras de la page courante |
 
-> 🎯 **À retenir** : pour ajouter une page au menu, on ajoute **une ligne** dans le tableau `rubriques`, sans toucher au HTML.
+> 🎯 **À retenir** : pour ajouter une page au menu, on ajoute **une ligne** dans le tableau `rubriques`, sans toucher au HTML. Pour une entrée qui **change** selon l'état de l'application (connecté ou non), on passe par un `computed()`.
 
 #### Mettre en évidence la page courante
 
@@ -1043,12 +1080,19 @@ Le thème Aura déclare ses réglages sous forme de **variables CSS globales** (
 
 #### Tester un composant qui dépend de la largeur d'écran
 
-Le test `header-v2.spec.ts` montre deux précautions :
+Le test `header-v2.spec.ts` montre trois précautions :
 
 1. **`provideRouter([...])`** : le menu crée des liens `routerLink`, qui ont besoin du `Router`. Sans lui : `NG0201: No provider found for ActivatedRoute`. C'est d'ailleurs pour cela que le test de l'ancien `Header` échoue.
 2. **Simuler `window.matchMedia`** : les tests tournent dans *jsdom*, un « faux navigateur » qui n'implémente pas `matchMedia`. Sans précaution, `<p-menubar>` plante (`TypeError: window.matchMedia is not a function`). Le test le remplace donc, avant de créer le composant, par une version minimale qui répond toujours « écran large » (`matches: false`).
 
-Le dernier test navigue vers `/evenementsprimeng`, puis vérifie que le lien et sa rubrique sont passés en gras : c'est la logique du `computed()` qui est testée, sans avoir à afficher la page.
+3. **Remplacer le backend** : le header injecte l'`AuthService`, qui utilise `HttpClient`. Le test ajoute donc `provideHttpClient()` et `provideHttpClientTesting()` : aucune requête ne part vers le vrai serveur, c'est le test qui fournit les réponses avec le `HttpTestingController`. Il vide aussi le `localStorage` avant chaque test, pour partir d'un état « déconnecté ».
+
+Le test « met en gras la page courante » navigue vers `/evenementsprimeng`, puis vérifie que le lien et sa rubrique sont passés en gras : c'est la logique du `computed()` qui est testée, sans avoir à afficher la page. Le dernier test simule une connexion (`login$()` + une fausse réponse du serveur), vérifie que la rubrique « Compte » prend le nom de l'utilisateur, puis appelle directement la fonction `command` du lien « Se déconnecter » :
+
+```typescript
+deconnexion.command!({});
+expect(compte().label).toBe('Compte');
+```
 
 ### Exercices sur l'exemple
 
@@ -1057,9 +1101,9 @@ Le dernier test navigue vers `/evenementsprimeng`, puis vérifie que le lien et 
 3. ⭐⭐ Ajoutez dans le tableau un champ de recherche globale. Pistes : `[globalFilterFields]="['titre', 'email_organisateur']"` sur `<p-table #dt>`, et un `<input pInputText (input)="dt.filterGlobal($any($event.target).value, 'contains')">` dans un `<ng-template #caption>`.
 4. ⭐⭐⭐ Remplacez le champ `datetime-local` par `<p-datepicker formControlName="date" [showTime]="true">`. Le `FormControl` contient alors un `Date` : convertissez-le en `"AAAA-MM-JJTHH:mm"` dans `onSubmit()` avant l'appel au service (attention au fuseau horaire : `toISOString()` renvoie l'heure UTC).
 5. ⭐⭐⭐ Ajoutez un bouton « Modifier » sur chaque ligne, qui ouvre le formulaire dans une fenêtre `DialogService` (voir l'exercice 10) et appelle `updateEvenement$()`.
-6. ⭐⭐⭐⭐ Rendez la suppression fonctionnelle : créez `services/auth-service.ts` (connexion via `POST /auth/login`, stockage du token) et un intercepteur qui ajoute l'en-tête `Authorization: Bearer <token>` aux requêtes destinées à l'API (voir [12_HttpClient_Interceptors.md](12_HttpClient_Interceptors.md) et [13_Authentification_JWT.md](13_Authentification_JWT.md)). Exportez depuis ce fichier une constante `API_URL` : le test `evenement-table-primeng.spec.ts` l'importe déjà, et ne compilera qu'une fois ce fichier créé.
+6. ⭐⭐ Dans `header-v2.ts`, masquez la rubrique « Évènements » tant que l'utilisateur n'est pas connecté. Piste : dans le `computed()` `menu`, filtrez `this.rubriques` selon `this.auth.isLoggedIn()`. Connectez-vous puis déconnectez-vous : pourquoi la rubrique apparaît-elle et disparaît-elle **sans** code supplémentaire ? Tapez ensuite `/evenementsprimeng` dans la barre d'adresse en étant déconnecté : pourquoi masquer un lien ne **remplace pas** `authGuard` ? Adaptez enfin le test « range les liens en 5 rubriques ».
 7. ⭐ Dans `header-v2.html`, ajoutez un `<ng-template #end>` qui affiche, à droite de la barre, une pastille ronde de la couleur préférée (`[style.background]="preferenceService.couleurPreferee()"`), à la place du paragraphe « Voici la valeur de préférence… ».
-8. ⭐⭐ Changez `breakpoint` en `"1200px"`, puis en `"500px"`, et observez à quelle largeur la barre se replie. Mettez ensuite les 12 liens **à la racine** du menu, sans rubriques : à partir de quelle largeur la barre devient-elle illisible ? Concluez sur l'intérêt des sous-menus.
+8. ⭐⭐ Changez `breakpoint` en `"1200px"`, puis en `"500px"`, et observez à quelle largeur la barre se replie. Mettez ensuite les 12 liens des quatre premières rubriques **à la racine** du menu, sans sous-menus (gardez la rubrique « Compte ») : à partir de quelle largeur la barre devient-elle illisible ? Concluez sur l'intérêt des sous-menus.
 
 ---
 
@@ -1078,7 +1122,8 @@ Le dernier test navigue vers `/evenementsprimeng`, puis vérifie que le lien et 
 | 9 | `p-autocomplete` (`multiple`) | `primeng/autocomplete` |
 | 10 | `DialogService`, `MessageService`, `p-toast`, `p-table` | `primeng/dynamicdialog`, `primeng/api`, `primeng/toast`, `primeng/table` |
 | Exemple évènements | `pInputText`, `p-floatlabel`, `p-iconfield`, `p-inputicon`, `p-message`, `p-button`, `p-toast`, `p-table` (paginator), `p-sorticon`, `p-confirmdialog`, `MessageService`, `ConfirmationService` | voir les `imports` de `evenement-form-primeng.ts` et `evenement-table-primeng.ts` |
-| Exemple navigation | `p-menubar` (`model`, `breakpoint`, `#start`), `MenuItem` | `primeng/menubar`, `primeng/api` |
+| Exemple navigation | `p-menubar` (`model`, `breakpoint`, `#start`), `MenuItem` (`routerLink`, `command`) | `primeng/menubar`, `primeng/api` |
+| Exemple connexion | `pInputText`, `p-message`, `p-button`, avec les Signal Forms | voir les `imports` de `login.ts` et `register.ts` |
 
 ### Ce qu'il faut retenir
 
@@ -1088,7 +1133,7 @@ Le dernier test navigue vers `/evenementsprimeng`, puis vérifie que le lien et 
 | Configuration | `providePrimeNG()` dans `app.config.ts`. Le thème est un **objet TypeScript** (`preset: Aura`) appliqué à l'exécution |
 | Icônes | `primeicons.css` déclaré dans `angular.json`, puis classes `pi pi-...` |
 | Services | `MessageService`, `ConfirmationService`, `DialogService` ne sont **pas** globaux : on les déclare dans les `providers` du composant, et on place leur zone d'affichage (`<p-toast>`, `<p-confirmdialog>`) dans son template |
-| Formulaires | les Reactive Forms d'Angular sont inchangés. PrimeNG ne fait que l'affichage, et l'état d'erreur se pilote à la main (`[invalid]` + `estInvalide()`) |
+| Formulaires | les formulaires d'Angular sont inchangés : PrimeNG ne fait que l'affichage. Avec les Reactive Forms, l'état d'erreur se pilote à la main (`[invalid]` + `estInvalide()`). Avec les Signal Forms, `[formField]` transmet lui-même `invalid` à `pInputText` : ajouter `[invalid]` provoque l'erreur NG8022 (voir [09_Signal_Forms.md](09_Signal_Forms.md)) |
 | Tableaux | `p-table` reçoit un simple tableau. Tri, pagination et ligne vide se déclarent dans le template (`pSortableColumn`, `[paginator]`, `#emptymessage`) |
 | Évènements | `(onClick)` sur `<p-button>`, ou `(click)` natif avec la directive `pButton` (recommandée depuis PrimeNG 22) |
 | Navigation | `<p-menubar [model]>` : le menu est décrit par des données (`MenuItem[]`), et se replie automatiquement sous `breakpoint` |

@@ -1,0 +1,29 @@
+// Une « carte » centrée, de largeur limitée : le formulaire reste lisible sur grand écran.
+.carte {
+    max-width: 24rem;
+    margin: 2rem auto;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+// Un libellé au-dessus de son champ, puis les messages d'erreur.
+.champ {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+// Bordure rouge des champs invalides : [formField] transmet l'état invalid() du champ
+// à pInputText, qui ajoute alors la classe p-invalid (bordure rouge)... DÈS l'ouverture
+// de la page, puisqu'un champ obligatoire encore vide est invalide.
+// On ne veut ce rouge qu'APRÈS le passage de l'utilisateur dans le champ (touched).
+// Tant que le champ n'a pas la classe .touche, on redéfinit donc, sur cet input
+// seulement, la variable CSS du thème Aura qui donne sa couleur à la bordure
+// « invalide » : elle reprend la couleur d'une bordure normale.
+input:not(.touche) {
+    --p-inputtext-invalid-border-color: var(--p-inputtext-border-color);
+}

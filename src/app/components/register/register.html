@@ -1,0 +1,63 @@
+<section class="carte">
+    <h2>Créer un compte</h2>
+
+    <!-- Même structure que la page de connexion : voir login.html pour le détail. -->
+    <form [formRoot]="registerForm">
+
+        @let username = registerForm.username();
+        @let password = registerForm.password();
+        @let confirmation = registerForm.confirmation();
+
+        <div class="champ">
+            <label for="username">Nom d'utilisateur</label>
+            <input pInputText id="username" autocomplete="username" fluid
+                   [formField]="registerForm.username"
+                   [class.touche]="username.touched()" />
+            <!-- errors() contient TOUTES les erreurs du champ : celles des règles du
+                 schéma (required, minLength...) ET celle renvoyée par le serveur (409). -->
+            @if (username.touched()) {
+                @for (erreur of username.errors(); track erreur.kind) {
+                    <p-message severity="error" variant="simple" size="small">{{ erreur.message }}</p-message>
+                }
+            }
+        </div>
+
+        <div class="champ">
+            <label for="password">Mot de passe</label>
+            <!-- autocomplete="new-password" : le navigateur peut proposer un mot de passe fort. -->
+            <input pInputText id="password" type="password" autocomplete="new-password" fluid
+                   [formField]="registerForm.password"
+                   [class.touche]="password.touched()" />
+            @if (password.touched()) {
+                @for (erreur of password.errors(); track erreur.kind) {
+                    <p-message severity="error" variant="simple" size="small">{{ erreur.message }}</p-message>
+                }
+            }
+        </div>
+
+        <div class="champ">
+            <label for="confirmation">Confirmation du mot de passe</label>
+            <input pInputText id="confirmation" type="password" autocomplete="new-password" fluid
+                   [formField]="registerForm.confirmation"
+                   [class.touche]="confirmation.touched()" />
+            @if (confirmation.touched()) {
+                @for (erreur of confirmation.errors(); track erreur.kind) {
+                    <p-message severity="error" variant="simple" size="small">{{ erreur.message }}</p-message>
+                }
+            }
+        </div>
+
+        <!-- Erreurs du formulaire entier (ex. données refusées par le serveur, 400). -->
+        @for (erreur of registerForm().errors(); track erreur.kind) {
+            <p-message severity="error" icon="pi pi-times-circle">{{ erreur.message }}</p-message>
+        }
+        @if (erreurServeur()) {
+            <p-message severity="warn" icon="pi pi-exclamation-triangle">{{ erreurServeur() }}</p-message>
+        }
+
+        <p-button type="submit" label="Créer mon compte" icon="pi pi-user-plus" fluid
+                  [loading]="registerForm().submitting()" />
+    </form>
+
+    <p>Déjà un compte ? <a routerLink="/login">Se connecter</a></p>
+</section>

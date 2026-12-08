@@ -1,0 +1,62 @@
+<section class="carte">
+    <h2>Connexion</h2>
+
+    <!-- [formRoot] : Angular prend en charge la soumission de ce <form>.
+         Il ajoute novalidate (pas de bulles de validation du navigateur), empêche le
+         rechargement de la page et appelle l'action déclarée dans form(...). -->
+    <form [formRoot]="loginForm">
+
+        <!-- Un champ « s'appelle comme une fonction » pour lire son ÉTAT :
+             loginForm.username   → le champ (à donner à [formField])
+             loginForm.username() → son état : value(), errors(), touched(), invalid()... -->
+        @let username = loginForm.username();
+        @let password = loginForm.password();
+
+        <div class="champ">
+            <label for="username">Nom d'utilisateur</label>
+            <!-- [formField] relie l'input au champ, dans les deux sens. Il transmet aussi
+                 à pInputText l'état du champ (invalid, required, disabled...) : on ne doit
+                 donc PAS écrire nous-mêmes [invalid]="..." (erreur de compilation NG8022).
+                 [class.touche] : sert uniquement à retarder le rouge (voir login.scss).
+                 autocomplete aide le gestionnaire de mots de passe du navigateur. -->
+            <input pInputText id="username" autocomplete="username" fluid
+                   [formField]="loginForm.username"
+                   [class.touche]="username.touched()" />
+            <!-- On n'affiche les erreurs qu'une fois le champ visité (touched),
+                 sinon le formulaire serait rouge dès l'ouverture de la page. -->
+            @if (username.touched()) {
+                @for (erreur of username.errors(); track erreur.kind) {
+                    <p-message severity="error" variant="simple" size="small">{{ erreur.message }}</p-message>
+                }
+            }
+        </div>
+
+        <div class="champ">
+            <label for="password">Mot de passe</label>
+            <input pInputText id="password" type="password" autocomplete="current-password" fluid
+                   [formField]="loginForm.password"
+                   [class.touche]="password.touched()" />
+            @if (password.touched()) {
+                @for (erreur of password.errors(); track erreur.kind) {
+                    <p-message severity="error" variant="simple" size="small">{{ erreur.message }}</p-message>
+                }
+            }
+        </div>
+
+        <!-- Erreurs du formulaire ENTIER : ici, « Identifiants invalides »,
+             renvoyée par l'action de soumission après une réponse 401 du serveur. -->
+        @for (erreur of loginForm().errors(); track erreur.kind) {
+            <p-message severity="error" icon="pi pi-times-circle">{{ erreur.message }}</p-message>
+        }
+        @if (erreurServeur()) {
+            <p-message severity="warn" icon="pi pi-exclamation-triangle">{{ erreurServeur() }}</p-message>
+        }
+
+        <!-- submitting() vaut true pendant l'exécution de l'action : on affiche un spinner,
+             et le bouton est désactivé (pas de double envoi). -->
+        <p-button type="submit" label="Se connecter" icon="pi pi-sign-in" fluid
+                  [loading]="loginForm().submitting()" />
+    </form>
+
+    <p>Pas encore de compte ? <a routerLink="/register">Créer un compte</a></p>
+</section>

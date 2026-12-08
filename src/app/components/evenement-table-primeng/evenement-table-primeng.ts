@@ -44,7 +44,7 @@ import { EvenementFormPrimeng } from '../evenement-form-primeng/evenement-form-p
   ],
   // Les deux services PrimeNG sont fournis au niveau du composant.
   providers: [MessageService, ConfirmationService],
-  selector: 'app-evenement-table-primeng',
+  selector: 'cam-evenement-table-primeng',
   styleUrl: './evenement-table-primeng.scss',
   templateUrl: './evenement-table-primeng.html',
 })

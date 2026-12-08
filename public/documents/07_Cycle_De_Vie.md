@@ -48,20 +48,33 @@ Bien penser « cycle de vie » permet toujours de :
 
 Le `constructor` sert **uniquement** à l'injection. `ngOnInit` reste pratique pour une initialisation **impérative** (log, configuration ponctuelle). Mais pour **charger des données**, on lui préfère désormais `resource()` (voir § 4).
 
-```typescript
-import { Component, OnInit, inject } from '@angular/core';
-import { AnalyticsService } from './analytics.service';
+Exemple du projet : `EvenementTablePrimeng` charge la liste au démarrage dans `ngOnInit`. Ce choix impératif se justifie ici, car la même méthode `loadEvenements()` est **rappelée** après chaque ajout ou suppression d'un évènement :
 
-@Component({ /* ... */ })
-export class PageProduits implements OnInit {
-  private analytics = inject(AnalyticsService);
+```typescript
+// components/evenement-table-primeng/evenement-table-primeng.ts (extrait)
+export class EvenementTablePrimeng implements OnInit {
+  private evenementService = inject(EvenementService);
+  evenements = signal<IEvenement[]>([]);
+  chargement = signal(false);
 
   ngOnInit(): void {
-    // Effet ponctuel au démarrage (pas de la donnée réactive).
-    this.analytics.pageVue('produits');
+    this.loadEvenements();
+  }
+
+  loadEvenements(): void {
+    this.chargement.set(true);
+    this.evenementService.getAllEvenements$().subscribe({
+      next: (evenements) => {
+        this.evenements.set(evenements);
+        this.chargement.set(false);
+      },
+      // ...
+    });
   }
 }
 ```
+
+> Avec `httpResource()` (§ 4.b), on remplacerait `ngOnInit`, `loadEvenements()` et les deux signals par une seule ressource, et le rechargement par `evenements.reload()` : c'est l'exercice 2 du § 9.
 
 ### b) `ngOnDestroy` — nettoyer (souvent évitable en v22)
 
@@ -124,20 +137,22 @@ Plutôt que d'appeler un service dans `ngOnInit` puis de gérer manuellement l'a
 ```typescript
 import { Component, input } from '@angular/core';
 import { httpResource } from '@angular/common/http';
+import { IEvenement } from '../../model/IEvenement';
+import { API_URL } from '../../services/auth-service';
 
-export class ProduitDetail {
+export class EvenementDetail {
   id = input.required<string>();
 
   // Se recharge tout seul à chaque changement de id().
-  produit = httpResource<Produit>(() => `/api/produits/${this.id()}`);
+  evenement = httpResource<IEvenement>(() => `${API_URL}/evenements/${this.id()}`);
 }
 ```
 
 ```html
-@if (produit.isLoading()) {
+@if (evenement.isLoading()) {
   <p>Chargement…</p>
-} @else if (produit.value(); as p) {
-  <h2>{{ p.name }}</h2>
+} @else if (evenement.value(); as e) {
+  <h2>{{ e.titre }}</h2>
 }
 ```
 
@@ -183,7 +198,7 @@ export class Flux {
 }
 ```
 
-### e) `afterNextRender`, `afterRender`, `afterRenderEffect` remplacent `ngAfterViewInit`
+### e) `afterNextRender`, `afterEveryRender`, `afterRenderEffect` remplacent `ngAfterViewInit`
 
 Pour agir après le rendu (et de façon **compatible SSR**, car ces callbacks ne s'exécutent **jamais** côté serveur) :
 
@@ -209,23 +224,18 @@ export class Widget {
 ```
 
 - `afterNextRender` : une seule fois, après le prochain rendu.
-- `afterRender` : après **chaque** rendu.
+- `afterEveryRender` : après **chaque** rendu (cette fonction s'appelait `afterRender` avant Angular 20).
 - `afterRenderEffect` : version **réactive** (se relance quand un signal lu change), idéale pour synchroniser le DOM avec un état.
 
 ---
 
 ## 5. Le mode *zoneless* (sans zone.js)
 
-Angular v22 permet de se passer de `zone.js` grâce à `provideZonelessChangeDetection()`. La détection de changement n'est alors déclenchée que par les **signals** (et quelques événements), ce qui améliore les performances.
+Historiquement, Angular s'appuyait sur la bibliothèque `zone.js`, qui surveillait **tout** (clics, timers, requêtes) pour déclencher la détection de changement. Depuis Angular 21, les nouveaux projets sont **zoneless par défaut** : la détection de changement n'est déclenchée que par les **signals**, les évènements du template et quelques API d'Angular, ce qui améliore les performances.
 
-```typescript
-// app.config.ts
-import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
+C'est le cas d'angulacte : `zone.js` n'apparaît pas dans `package.json`, et `app.config.ts` n'a rien à déclarer. (Dans un projet plus ancien, on passe en zoneless en ajoutant `provideZonelessChangeDetection()` aux providers, puis en retirant `zone.js`.)
 
-export const appConfig: ApplicationConfig = {
-  providers: [provideZonelessChangeDetection()],
-};
-```
+> **À voir dans le projet** : la démo 1 de la page `/signals` (`components/signals/signals.ts`). Une propriété ordinaire modifiée dans un `setTimeout` ne met **pas** l'écran à jour ; un signal modifié de la même façon, si.
 
 > **Conséquence sur le cycle de vie** : en zoneless, les hooks fondés sur des vérifications permanentes (`ngDoCheck`, `ngAfterViewChecked`…) deviennent encore moins pertinents. On **pense signals** : un état = un signal, une dérivée = `computed`, un effet = `effect`.
 
@@ -274,3 +284,15 @@ constructor  →  ngOnInit  →  (rendu)  →  afterNextRender / afterRenderEffe
 | Démarrage impératif ponctuel | `ngOnInit` | (toujours valable) |
 
 Maîtriser le cycle de vie en v22, c'est surtout **écrire moins de hooks** : on décrit un état **réactif** et on laisse Angular décider *quand* recalculer, charger et nettoyer.
+
+---
+
+## 9. Exercices sur angulacte
+
+1. **Repérer les approches** : pour chacun de ces fichiers, notez à quel moment les données sont chargées ou calculées, et avec quel outil :
+   - `evenement-table-brut.ts` : appel dans le `constructor` + `subscribe` ;
+   - `evenement-table-primeng.ts` : `ngOnInit` + `subscribe` ;
+   - `header-v2.ts` : `toSignal()` + `computed()`, aucun hook ;
+   - `preferences-service.ts` : un `effect()` qui sauvegarde la couleur dans le `localStorage`.
+2. **`httpResource`** : réécrivez `EvenementTableBrut` (page `/evenements`) avec ``httpResource<IEvenement[]>(() => `${API_URL}/evenements`)``. Affichez « Chargement… » avec `isLoading()`, un message avec `error()`, et la liste avec `value()`. Le `constructor` et le `subscribe` disparaissent.
+3. **Nettoyage** : dans la page `/signals`, ajoutez un compteur qui s'incrémente toutes les secondes avec `interval(1000)` (RxJS). Quittez la page, revenez-y plusieurs fois, et observez la console : sans `takeUntilDestroyed()`, les compteurs s'accumulent. Corrigez.

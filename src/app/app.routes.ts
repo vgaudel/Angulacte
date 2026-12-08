@@ -9,6 +9,7 @@ import { ProduitList } from './components/produit-list/produit-list';
 import { ControlFlow } from './components/control-flow/control-flow';
 import { Pipes } from './components/pipes/pipes';
 import { EvenementTableBrut } from './components/evenement-table-brut/evenement-table-brut';
+import { authGuard, guestGuard } from './guards/auth-guard';
 
 export const routes: Routes = [
     { path: '', redirectTo: 'textinterpolation', pathMatch: 'full' },
@@ -24,11 +25,19 @@ export const routes: Routes = [
     { path: 'evenements', component: EvenementTableBrut},
     // Routes PrimeNG en chargement différé (lazy loading) : les composants PrimeNG
     // sont volumineux, on ne les télécharge qu'à la première visite de la page.
-    { path: 'evenementsprimeng',
+    // canActivate: [authGuard] : réservées aux utilisateurs connectés (sinon, redirection
+    // vers /login?retour=...). On y ajoute et supprime des évènements.
+    { path: 'evenementsprimeng', canActivate: [authGuard],
       loadComponent: () => import('./components/evenement-table-primeng/evenement-table-primeng')
                              .then(m => m.EvenementTablePrimeng) },
-    { path: 'evenementformprimeng',
+    { path: 'evenementformprimeng', canActivate: [authGuard],
       loadComponent: () => import('./components/evenement-form-primeng/evenement-form-primeng')
                              .then(m => m.EvenementFormPrimeng) },
+    // Authentification (Signal Forms). canActivate: [guestGuard] : un utilisateur déjà
+    // connecté est renvoyé à l'accueil. Ces routes doivent être déclarées AVANT '**'.
+    { path: 'login', canActivate: [guestGuard],
+      loadComponent: () => import('./components/login/login').then(m => m.Login) },
+    { path: 'register', canActivate: [guestGuard],
+      loadComponent: () => import('./components/register/register').then(m => m.Register) },
     { path: '**', component: Signals},
 ];
